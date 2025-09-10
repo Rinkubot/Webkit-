@@ -42,6 +42,7 @@
 @property (nonatomic, readonly) SecTrustRef _serverTrust;
 @property (nonatomic, readonly) NSURL *_provisionalURL;
 @property (nonatomic, readonly) NSString *_securityOrigin;
+@property (nonatomic, readonly) BOOL _hadInsecureLoad;
 
 @property (nonatomic, readonly) WKWebProcessPlugInFrame *_parentFrame;
 
