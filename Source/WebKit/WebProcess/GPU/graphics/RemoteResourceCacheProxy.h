@@ -56,7 +56,7 @@ public:
     RemoteResourceCacheProxy(RemoteRenderingBackendProxy&);
     ~RemoteResourceCacheProxy();
 
-    void recordNativeImageUse(WebCore::NativeImage&, const WebCore::DestinationColorSpace&);
+    void recordNativeImageUse(WebCore::NativeImage&, const WebCore::DestinationColorSpace& fallbackColorSpace);
     void recordFontUse(WebCore::Font&);
     void recordGradientUse(WebCore::Gradient&);
     void recordFilterUse(WebCore::Filter&);
