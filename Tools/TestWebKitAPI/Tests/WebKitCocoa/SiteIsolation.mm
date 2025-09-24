@@ -5802,4 +5802,55 @@ TEST(SiteIsolation, IframeImageTranslationIfIframeIsAddedAfterTranslationCall)
 
 #endif // ENABLE(IMAGE_ANALYSIS)
 
+TEST(SiteIsolation, TriggerBrowsingContextGroupSwitchNewProcess)
+{
+    // When site isolation is enabled, COOP headers should cause a new browsing context group
+    // and processes should not be reused (ineligible for slush bucket or process cache).
+
+    HTTPServer server({
+        { "/main"_s, { "<iframe src='https://webkit.org/iframe'></iframe>"_s } },
+        { "/iframe"_s, { "initial iframe content"_s } },
+        { "/main_with_coop"_s, {
+            { { "Content-Type"_s, "text/html"_s }, { "Cross-Origin-Opener-Policy"_s, "same-origin"_s } },
+            "<script>alert('loaded with COOP')</script>"_s
+        } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server);
+
+    // 1. Load initial page to establish baseline processes.
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/main"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    auto initialProcessId = [webView _webProcessIdentifier];
+
+    checkFrameTreesInProcesses(webView.get(), {
+        { "https://example.com"_s, { { RemoteFrame } } },
+        { RemoteFrame, { { "https://webkit.org"_s } } }
+    });
+
+    // 2. Test that a COOP header triggers a new browsing context group and a new process.
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/main_with_coop"]]];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "loaded with COOP");
+
+    auto coopProcessId = [webView _webProcessIdentifier];
+    EXPECT_NE(initialProcessId, coopProcessId) << "COOP should trigger a new process when site isolation is enabled";
+
+    checkFrameTreesInProcesses(webView.get(), {
+        { "https://example.com"_s }
+    });
+
+    // 3. Verify processes are not reused by loading another page with a COOP header.
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://webkit.org/main_with_coop"]]];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "loaded with COOP");
+
+    auto secondCoopProcessId = [webView _webProcessIdentifier];
+    EXPECT_NE(coopProcessId, secondCoopProcessId) << "Second COOP navigation should create a new process, not reuse the previous COOP process";
+    EXPECT_NE(initialProcessId, secondCoopProcessId) << "Second COOP navigation should not reuse the initial process";
+
+    checkFrameTreesInProcesses(webView.get(), {
+        { "https://webkit.org"_s }
+    });
+}
+
 }
