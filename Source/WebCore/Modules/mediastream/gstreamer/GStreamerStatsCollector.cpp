@@ -391,11 +391,11 @@ void GStreamerStatsCollector::getStats(CollectorCallback&& callback, const GRefP
     static std::once_flag debugRegisteredFlag;
     std::call_once(debugRegisteredFlag, [] {
         GST_DEBUG_CATEGORY_INIT(webkit_webrtc_stats_debug, "webkitwebrtcstats", 0, "WebKit WebRTC Stats");
-        auto expirationTime = StringView::fromLatin1(std::getenv("WEBKIT_GST_WEBRTC_STATS_CACHE_EXPIRATION_TIME_MS"));
+        auto expirationTime = CStringView::unsafeFromUTF8(std::getenv("WEBKIT_GST_WEBRTC_STATS_CACHE_EXPIRATION_TIME_MS"));
         if (expirationTime.isEmpty())
             return;
 
-        if (auto milliseconds = WTF::parseInteger<int>(expirationTime))
+        if (auto milliseconds = WTF::parseInteger<int>(expirationTime.toString()))
             s_maximumReportAge = Seconds::fromMilliseconds(*milliseconds);
     });
 

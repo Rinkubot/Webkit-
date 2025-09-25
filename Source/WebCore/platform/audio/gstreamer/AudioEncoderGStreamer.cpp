@@ -160,7 +160,7 @@ GStreamerInternalAudioEncoder::GStreamerInternalAudioEncoder(AudioEncoder::Descr
     , m_encoder(WTFMove(encoderElement))
 {
     static Atomic<uint64_t> counter = 0;
-    auto binName = makeString("audio-encoder-"_s, unsafeSpan(GST_OBJECT_NAME(m_encoder.get())), '-', counter.exchangeAdd(1));
+    auto binName = makeString("audio-encoder-"_s, String::fromUTF8(GST_OBJECT_NAME(m_encoder.get())), '-', counter.exchangeAdd(1));
 
     GRefPtr<GstElement> harnessedElement = gst_bin_new(binName.ascii().data());
     auto audioconvert = gst_element_factory_make("audioconvert", nullptr);
@@ -251,11 +251,11 @@ String GStreamerInternalAudioEncoder::initialize(const String& codecName, const 
 {
     GST_DEBUG_OBJECT(m_harness->element(), "Initializing encoder for codec %s", codecName.ascii().data());
 
-    GUniquePtr<char> name(gst_element_get_name(m_encoder.get()));
-    auto nameView = StringView::fromLatin1(name.get());
+    GUniquePtr<char> namePtr(gst_element_get_name(m_encoder.get()));
+    auto name = String::fromUTF8(namePtr.get());
     if (codecName.startsWith("mp4a"_s)) {
-        const char* streamFormat = config.isAacADTS.value_or(false) ? "adts" : "raw";
-        m_outputCaps = adoptGRef(gst_caps_new_simple("audio/mpeg", "mpegversion", G_TYPE_INT, 4, "stream-format", G_TYPE_STRING, streamFormat, nullptr));
+        m_outputCaps = adoptGRef(gst_caps_new_simple("audio/mpeg", "mpegversion", G_TYPE_INT, 4,
+            "stream-format", G_TYPE_STRING, config.isAacADTS.value_or(false) ? "adts" : "raw", nullptr));
         if (gstObjectHasProperty(m_encoder.get(), "bitrate"_s) && config.bitRate && config.bitRate < std::numeric_limits<int>::max())
             g_object_set(m_encoder.get(), "bitrate", static_cast<int>(config.bitRate), nullptr);
     } else if (codecName == "mp3"_s) {
@@ -270,7 +270,7 @@ String GStreamerInternalAudioEncoder::initialize(const String& codecName, const 
             };
         }
         m_outputCaps = adoptGRef(gst_caps_new_simple("audio/mpeg", "mpegversion", G_TYPE_INT, 1, "layer", G_TYPE_INT, 3, nullptr));
-    } else if (codecName == "opus"_s && nameView.startsWith("opusenc"_s)) {
+    } else if (codecName == "opus"_s && name.startsWith("opusenc"_s)) {
         if (config.bitRate && config.bitRate < std::numeric_limits<int>::max()) {
             if (config.bitRate >= 4000 && config.bitRate <= 650000)
                 g_object_set(m_encoder.get(), "bitrate", static_cast<int>(config.bitRate), nullptr);
@@ -310,7 +310,7 @@ String GStreamerInternalAudioEncoder::initialize(const String& codecName, const 
     else if (codecName == "flac"_s) {
         m_outputCaps = adoptGRef(gst_caps_new_empty_simple("audio/x-flac"));
         if (auto parameters = config.flacConfig) {
-            if (nameView.startsWith("flacenc"_s))
+            if (name.startsWith("flacenc"_s))
                 g_object_set(m_encoder.get(), "blocksize", static_cast<unsigned>(parameters->blockSize), "quality", parameters->compressLevel, nullptr);
         }
     } else if (codecName == "vorbis"_s) {

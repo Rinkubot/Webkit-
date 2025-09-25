@@ -79,8 +79,8 @@ void GStreamerQuirkRealtek::configureElement(GstElement* element, const OptionSe
 
 std::optional<bool> GStreamerQuirkRealtek::isHardwareAccelerated(GstElementFactory* factory)
 {
-    auto view = StringView::fromLatin1(GST_OBJECT_NAME(factory));
-    if (view.startsWith("omx"_s))
+    auto factoryName = String::fromUTF8(GST_OBJECT_NAME(factory));
+    if (factoryName.startsWith("omx"_s))
         return true;
 
     return std::nullopt;

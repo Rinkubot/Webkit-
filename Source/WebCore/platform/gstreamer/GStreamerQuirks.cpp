@@ -76,16 +76,16 @@ GStreamerQuirksManager::GStreamerQuirksManager(bool isForTesting, bool loadQuirk
     if (!loadQuirksFromEnvironment)
         return;
 
-    const char* quirksList = g_getenv("WEBKIT_GST_QUIRKS");
-    GST_DEBUG("Attempting to parse requested quirks: %s", GST_STR_NULL(quirksList));
-    if (quirksList) {
-        StringView quirks { unsafeSpan(quirksList) };
-        if (WTF::equalLettersIgnoringASCIICase(quirks, "help"_s)) {
+    auto quirksView = CStringView::unsafeFromUTF8(g_getenv("WEBKIT_GST_QUIRKS"));
+    GST_DEBUG("Attempting to parse requested quirks: %s", GST_STR_NULL(quirksView.utf8()));
+    if (quirksView) {
+        auto quirksString = quirksView.toString();
+        if (WTF::equalLettersIgnoringASCIICase(quirksString, "help"_s)) {
             gst_printerrln("Supported quirks for WEBKIT_GST_QUIRKS are: amlogic, broadcom, bcmnexus, openmax, realtek, rialto, westeros");
             return;
         }
 
-        for (const auto& identifier : quirks.split(',')) {
+        for (const auto& identifier : quirksString.split(',')) {
             std::unique_ptr<GStreamerQuirk> quirk;
             if (WTF::equalLettersIgnoringASCIICase(identifier, "amlogic"_s))
                 quirk = WTF::makeUnique<GStreamerQuirkAmLogic>();
@@ -102,7 +102,7 @@ GStreamerQuirksManager::GStreamerQuirksManager(bool isForTesting, bool loadQuirk
             else if (WTF::equalLettersIgnoringASCIICase(identifier, "westeros"_s))
                 quirk = WTF::makeUnique<GStreamerQuirkWesteros>();
             else {
-                GST_WARNING("Unknown quirk requested: %s. Skipping", identifier.toStringWithoutCopying().ascii().data());
+                GST_WARNING("Unknown quirk requested: %s. Skipping", identifier.ascii().data());
                 continue;
             }
 
@@ -114,28 +114,28 @@ GStreamerQuirksManager::GStreamerQuirksManager(bool isForTesting, bool loadQuirk
         }
     }
 
-    const char* holePunchQuirk = g_getenv("WEBKIT_GST_HOLE_PUNCH_QUIRK");
-    GST_DEBUG("Attempting to parse requested hole-punch quirk: %s", GST_STR_NULL(holePunchQuirk));
-    if (!holePunchQuirk)
+    auto identifierView = CStringView::unsafeFromUTF8(g_getenv("WEBKIT_GST_HOLE_PUNCH_QUIRK"));
+    GST_DEBUG("Attempting to parse requested hole-punch quirk: %s", GST_STR_NULL(identifierView.utf8()));
+    if (!identifierView)
         return;
 
-    StringView identifier { unsafeSpan(holePunchQuirk) };
-    if (WTF::equalLettersIgnoringASCIICase(identifier, "help"_s)) {
+    auto identifierString = identifierView.toString();
+    if (WTF::equalLettersIgnoringASCIICase(identifierString, "help"_s)) {
         gst_printerrln("Supported quirks for WEBKIT_GST_HOLE_PUNCH_QUIRK are: fake, bcmnexus, rialto, westeros");
         return;
     }
 
     // TODO: Maybe check this is coherent (somehow) with the quirk(s) selected above.
-    if (WTF::equalLettersIgnoringASCIICase(identifier, "bcmnexus"_s))
+    if (WTF::equalLettersIgnoringASCIICase(identifierString, "bcmnexus"_s))
         m_holePunchQuirk = WTF::makeUnique<GStreamerHolePunchQuirkBcmNexus>();
-    else if (WTF::equalLettersIgnoringASCIICase(identifier, "rialto"_s))
+    else if (WTF::equalLettersIgnoringASCIICase(identifierString, "rialto"_s))
         m_holePunchQuirk = WTF::makeUnique<GStreamerHolePunchQuirkRialto>();
-    else if (WTF::equalLettersIgnoringASCIICase(identifier, "westeros"_s))
+    else if (WTF::equalLettersIgnoringASCIICase(identifierString, "westeros"_s))
         m_holePunchQuirk = WTF::makeUnique<GStreamerHolePunchQuirkWesteros>();
-    else if (WTF::equalLettersIgnoringASCIICase(identifier, "fake"_s))
+    else if (WTF::equalLettersIgnoringASCIICase(identifierString, "fake"_s))
         m_holePunchQuirk = WTF::makeUnique<GStreamerHolePunchQuirkFake>();
     else
-        GST_WARNING("HolePunch quirk %s un-supported.", identifier.toStringWithoutCopying().ascii().data());
+        GST_WARNING("HolePunch quirk %s un-supported.", identifierView.utf8());
 }
 
 bool GStreamerQuirksManager::isEnabled() const

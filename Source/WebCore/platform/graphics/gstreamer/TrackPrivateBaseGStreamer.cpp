@@ -91,7 +91,7 @@ TrackPrivateBaseGStreamer::TrackPrivateBaseGStreamer(TrackType type, TrackPrivat
 TrackPrivateBaseGStreamer::TrackPrivateBaseGStreamer(TrackType type, TrackPrivateBase* owner, unsigned index, GstStream* stream)
     : m_notifier(MainThreadNotifier<MainThreadNotification>::create())
     , m_index(index)
-    , m_gstStreamId(AtomString(unsafeSpan8(gst_stream_get_stream_id(stream))))
+    , m_gstStreamId(AtomString(String::fromUTF8(gst_stream_get_stream_id(stream))))
     , m_id(parseStreamId(m_gstStreamId).value_or(index))
     , m_stream(stream)
     , m_type(type)
@@ -116,7 +116,7 @@ void TrackPrivateBaseGStreamer::setPad(GRefPtr<GstPad>&& pad)
 
     m_pad = WTFMove(pad);
     m_bestUpstreamPad = findBestUpstreamPad(m_pad);
-    m_gstStreamId = AtomString(unsafeSpan8(gst_pad_get_stream_id(m_pad.get())));
+    m_gstStreamId = AtomString(String::fromUTF8(gst_pad_get_stream_id(m_pad.get())));
 
     if (m_shouldUsePadStreamId)
         m_id = parseStreamId(m_gstStreamId).value_or(m_index);
@@ -202,7 +202,7 @@ void TrackPrivateBaseGStreamer::tagsChanged()
                 gst_event_parse_tag(tagEvent.get(), &tagsFromEvent);
                 tags = adoptGRef(gst_tag_list_copy(tagsFromEvent));
                 String language;
-                if (getTag(tags.get(), GST_TAG_LANGUAGE_CODE, language))
+                if (getTag(tags.get(), ASCIILiteral::fromLiteralUnsafe(GST_TAG_LANGUAGE_CODE), language))
                     break;
             }
             i++;
@@ -227,8 +227,8 @@ void TrackPrivateBaseGStreamer::tagsChanged()
 bool TrackPrivateBaseGStreamer::getLanguageCode(GstTagList* tags, AtomString& value)
 {
     String language;
-    if (getTag(tags, GST_TAG_LANGUAGE_CODE, language)) {
-        AtomString convertedLanguage = AtomString(unsafeSpan8(gst_tag_get_language_code_iso_639_1(language.utf8().data())));
+    if (getTag(tags, ASCIILiteral::fromLiteralUnsafe(GST_TAG_LANGUAGE_CODE), language)) {
+        AtomString convertedLanguage = AtomString(String::fromUTF8(gst_tag_get_language_code_iso_639_1(language.utf8().data())));
         GST_DEBUG("Converted track %" PRIu64 "'s language code to %s.", m_id, convertedLanguage.string().utf8().data());
         if (convertedLanguage != value) {
             value = WTFMove(convertedLanguage);
@@ -239,11 +239,11 @@ bool TrackPrivateBaseGStreamer::getLanguageCode(GstTagList* tags, AtomString& va
 }
 
 template<class StringType>
-bool TrackPrivateBaseGStreamer::getTag(GstTagList* tags, const gchar* tagName, StringType& value)
+bool TrackPrivateBaseGStreamer::getTag(GstTagList* tags, ASCIILiteral tagName, StringType& value)
 {
     GUniqueOutPtr<gchar> tagValue;
-    if (gst_tag_list_get_string(tags, tagName, &tagValue.outPtr())) {
-        GST_DEBUG("Track %" PRIu64 " got %s %s.", m_id, tagName, tagValue.get());
+    if (gst_tag_list_get_string(tags, tagName.characters(), &tagValue.outPtr())) {
+        GST_DEBUG("Track %" PRIu64 " got %s %s.", m_id, tagName.characters(), tagValue.get());
         value = StringType { String::fromLatin1(tagValue.get()) };
         return true;
     }
@@ -264,7 +264,7 @@ void TrackPrivateBaseGStreamer::notifyTrackOfTagsChanged()
 
     tagsChanged(GRefPtr<GstTagList>(tags));
 
-    if (getTag(tags.get(), GST_TAG_TITLE, m_label)) {
+    if (getTag(tags.get(), ASCIILiteral::fromLiteralUnsafe(GST_TAG_TITLE), m_label)) {
         m_owner->notifyMainThreadClient([&](auto& client) {
             client.labelChanged(m_label);
         });
@@ -288,7 +288,7 @@ void TrackPrivateBaseGStreamer::notifyTrackOfStreamChanged()
     if (!m_pad)
         return;
 
-    auto gstStreamId = AtomString(unsafeSpan8(gst_pad_get_stream_id(m_pad.get())));
+    auto gstStreamId = AtomString(String::fromUTF8(gst_pad_get_stream_id(m_pad.get())));
     auto streamId = parseStreamId(gstStreamId);
     if (!streamId)
         return;
@@ -374,7 +374,7 @@ bool TrackPrivateBaseGStreamer::updateTrackIDFromTags(const GRefPtr<GstTagList>&
     if (!gst_tag_list_get_string(tags.get(), "container-specific-track-id", &trackIDString.outPtr()))
         return false;
 
-    auto trackID = WTF::parseInteger<TrackID>(StringView { unsafeSpan(trackIDString.get()) });
+    auto trackID = WTF::parseInteger<TrackID>(String::fromUTF8(trackIDString.get()));
     if (trackID && *trackID != m_trackID.value_or(0)) {
         m_trackID = *trackID;
         ASSERT(m_trackID);

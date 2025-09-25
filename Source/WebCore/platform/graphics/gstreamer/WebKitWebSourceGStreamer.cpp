@@ -891,9 +891,9 @@ const gchar* const* webKitWebSrcGetProtocols(GType)
     return protocols.data();
 }
 
-static URL convertPlaybinURI(const char* uriString)
+static URL convertPlaybinURI(String&& uriString)
 {
-    return URL { String::fromLatin1(uriString) };
+    return URL { uriString };
 }
 
 static gchar* webKitWebSrcGetUri(GstURIHandler* handler)
@@ -922,7 +922,7 @@ static gboolean webKitWebSrcSetUri(GstURIHandler* handler, const gchar* uri, GEr
         return FALSE;
     }
 
-    URL url = convertPlaybinURI(uri);
+    URL url = convertPlaybinURI(String::fromUTF8(uri));
 
     if (!urlHasSupportedProtocol(url)) {
         g_set_error(error, GST_URI_ERROR, GST_URI_ERROR_BAD_URI, "Invalid URI '%s'", uri);

@@ -118,7 +118,7 @@ private:
     static AtomString generateUniquePlaybin2StreamID(TrackType, unsigned index);
     static char prefixForType(TrackType);
     template<class StringType>
-    bool getTag(GstTagList* tags, const gchar* tagName, StringType& value);
+    bool getTag(GstTagList* tags, ASCIILiteral tagName, StringType& value);
 
     void streamChanged();
     void tagsChanged();

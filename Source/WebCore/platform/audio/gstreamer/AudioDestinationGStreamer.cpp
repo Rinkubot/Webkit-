@@ -59,9 +59,9 @@ static unsigned long maximumNumberOfOutputChannels()
     static int count = 0;
     static std::once_flag onceFlag;
     std::call_once(onceFlag, [] {
-        auto maxFromEnvironment = StringView::fromLatin1(g_getenv("WEBKIT_GST_MAX_NUMBER_OF_AUDIO_OUTPUT_CHANNELS"));
+        auto maxFromEnvironment = CStringView::unsafeFromUTF8(g_getenv("WEBKIT_GST_MAX_NUMBER_OF_AUDIO_OUTPUT_CHANNELS"));
         if (!maxFromEnvironment.isEmpty()) {
-            if (auto value = WTF::parseInteger<int>(maxFromEnvironment)) {
+            if (auto value = WTF::parseInteger<int>(maxFromEnvironment.toString())) {
                 count = *value;
                 return;
             }
@@ -140,8 +140,8 @@ AudioDestinationGStreamer::AudioDestinationGStreamer(const CreationOptions& opti
     }
 
     // Probe platform early on for a working audio output device in autoaudiosink.
-    auto nameView = StringView::fromLatin1(GST_OBJECT_NAME(audioSink.get()));
-    if (nameView.startsWith("autoaudiosink"_s)) {
+    auto name = String::fromUTF8(GST_OBJECT_NAME(audioSink.get()));
+    if (name.startsWith("autoaudiosink"_s)) {
         g_signal_connect(audioSink.get(), "child-added", G_CALLBACK(+[](GstChildProxy*, GObject* object, gchar*, gpointer) {
             if (GST_IS_AUDIO_BASE_SINK(object))
                 g_object_set(GST_AUDIO_BASE_SINK(object), "buffer-time", static_cast<gint64>(100000), nullptr);

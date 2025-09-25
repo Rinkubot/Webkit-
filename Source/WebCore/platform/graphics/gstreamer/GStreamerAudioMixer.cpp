@@ -88,8 +88,8 @@ void GStreamerAudioMixer::ensureState(GstStateChange stateChange)
 
 GRefPtr<GstPad> GStreamerAudioMixer::registerProducer(GstElement* interaudioSink, std::optional<int> forcedSampleRate)
 {
-    auto name = StringView::fromLatin1(GST_ELEMENT_NAME(interaudioSink));
-    GstElement* src = makeGStreamerElement("interaudiosrc"_s, name.toStringWithoutCopying());
+    auto name = String::fromUTF8(GST_ELEMENT_NAME(interaudioSink));
+    GstElement* src = makeGStreamerElement("interaudiosrc"_s, name);
 
     g_object_set(src, "channel", GST_ELEMENT_NAME(interaudioSink), nullptr);
     g_object_set(interaudioSink, "channel", GST_ELEMENT_NAME(interaudioSink), nullptr);

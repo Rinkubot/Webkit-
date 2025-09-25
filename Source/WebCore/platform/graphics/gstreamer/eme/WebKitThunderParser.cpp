@@ -87,7 +87,8 @@ static GRefPtr<GstCaps> createThunderParseSinkPadTemplateCaps()
     for (const auto& keySystem : supportedKeySystems) {
         for (const auto& mediaType : GStreamerEMEUtilities::s_cencEncryptionMediaTypes) {
             gst_caps_append_structure(caps.get(), gst_structure_new("application/x-cenc", "original-media-type", G_TYPE_STRING,
-                mediaType.characters(), "protection-system", G_TYPE_STRING, GStreamerEMEUtilities::keySystemToUuid(keySystem), nullptr));
+                mediaType.characters(), "protection-system", G_TYPE_STRING,
+                GStreamerEMEUtilities::keySystemToUuid(keySystem).characters(), nullptr));
         }
     }
 
@@ -138,11 +139,11 @@ static void webkitMediaThunderParserConstructed(GObject* object)
         result = g_value_array_new(g_list_length(list));
         for (GList* tmp = list; tmp; tmp = tmp->next) {
             auto factory = GST_ELEMENT_FACTORY_CAST(tmp->data);
-            auto name = StringView::fromLatin1(gst_plugin_feature_get_name(GST_PLUGIN_FEATURE_CAST(factory)));
+            auto name = CStringView::unsafeFromUTF8(gst_plugin_feature_get_name(GST_PLUGIN_FEATURE_CAST(factory)));
             if (name == "webkitthunderparser"_s)
                 continue;
 
-            auto decryptorFactoryName = StringView::fromLatin1(gst_plugin_feature_get_name(GST_PLUGIN_FEATURE_CAST(gst_element_get_factory(self->priv->decryptor.get()))));
+            auto decryptorFactoryName = CStringView::unsafeFromUTF8(gst_plugin_feature_get_name(GST_PLUGIN_FEATURE_CAST(gst_element_get_factory(self->priv->decryptor.get()))));
             if (name == decryptorFactoryName)
                 continue;
 
