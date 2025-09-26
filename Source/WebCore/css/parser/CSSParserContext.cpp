@@ -115,6 +115,7 @@ CSSParserContext::CSSParserContext(const Document& document, const URL& sheetBas
     , cssDynamicRangeLimitMixEnabled { document.settings().cssDynamicRangeLimitMixEnabled() }
     , cssConstrainedDynamicRangeLimitEnabled { document.settings().cssConstrainedDynamicRangeLimitEnabled() }
     , webkitMediaTextTrackDisplayQuirkEnabled { document.quirks().needsWebKitMediaTextTrackDisplayQuirk() }
+    , openPseudoClassEnabled { document.settings().openPseudoClassEnabled() }
     , propertySettings { CSSPropertySettings { document.settings() } }
 {
 }
@@ -155,7 +156,8 @@ void add(Hasher& hasher, const CSSParserContext& context)
         | context.cssAxisRelativePositionKeywordsEnabled    << 27
         | context.cssDynamicRangeLimitMixEnabled            << 28
         | context.cssConstrainedDynamicRangeLimitEnabled    << 29
-        | context.cssTextDecorationLineErrorValues          << 30;
+        | context.cssTextDecorationLineErrorValues          << 30
+        | context.openPseudoClassEnabled                    << 31;
     add(hasher, context.baseURL, context.charset, context.propertySettings, context.mode, bits);
 }
 
