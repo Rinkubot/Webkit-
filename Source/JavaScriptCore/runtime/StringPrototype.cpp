@@ -448,7 +448,7 @@ static inline char32_t codePointAt(const String& string, unsigned position, unsi
     RELEASE_ASSERT(position < length);
     if (string.is8Bit())
         return string.span8()[position];
-    char32_t character;
+    UChar32 character;
     auto characters = string.span16();
     U16_NEXT(characters, position, length, character);
     return character;

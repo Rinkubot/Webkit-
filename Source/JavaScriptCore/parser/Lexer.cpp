@@ -712,7 +712,7 @@ ParsedUnicodeEscapeValue Lexer<CharacterType>::parseUnicodeEscape()
     shift();
     shift();
     shift();
-    return result;
+    return static_cast<char32_t>(result);
 }
 
 template <typename T>
@@ -828,7 +828,7 @@ ALWAYS_INLINE char32_t Lexer<char16_t>::currentCodePoint() const
 {
     ASSERT_WITH_MESSAGE(!isIdentStart(errorCodePoint), "error values shouldn't appear as a valid identifier start code point");
     if (!U16_IS_SURROGATE(m_current))
-        return m_current;
+        return static_cast<char32_t>(m_current);
 
     char16_t trail = peek(1);
     if (!U16_IS_LEAD(m_current) || !U16_IS_SURROGATE_TRAIL(trail)) [[unlikely]]
@@ -2029,7 +2029,7 @@ start:
 
     if constexpr (!std::is_same_v<T, Latin1Character>) {
         if (!isLatin1(m_current)) [[unlikely]] {
-            char32_t codePoint;
+            UChar32 codePoint;
             U16_GET(m_code, 0, 0, m_codeEnd - m_code, codePoint);
             if (isNonLatin1IdentStart(codePoint)) {
                 // We are hijacking white space characters for non-latin1 identifier start in the following dispatch since we will never see
@@ -2840,7 +2840,7 @@ start:
             isValidPrivateName = typesOfLatin1Characters[static_cast<Latin1Character>(next)] == CharacterLatin1IdentifierStart || next == '\\';
         else {
             ASSERT(m_code + 1 < m_codeEnd);
-            char32_t codePoint;
+            UChar32 codePoint;
             U16_GET(m_code + 1, 0, 0, m_codeEnd - (m_code + 1), codePoint);
             isValidPrivateName = isNonLatin1IdentStart(codePoint);
         }

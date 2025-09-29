@@ -101,7 +101,9 @@ ALWAYS_INLINE static bool isStrWhiteSpace(CharacterType c)
     // https://tc39.github.io/ecma262/#sec-tonumber-applied-to-the-string-type
     if constexpr (sizeof(c) == 1)
         return Lexer<Latin1Character>::isWhiteSpace(c) || Lexer<Latin1Character>::isLineTerminator(c);
-    return Lexer<char16_t>::isWhiteSpace(c) || Lexer<char16_t>::isLineTerminator(c);
+    if (!U_IS_BMP(c))
+        return false;
+    return Lexer<char16_t>::isWhiteSpace(static_cast<char16_t>(c)) || Lexer<char16_t>::isLineTerminator(static_cast<char16_t>(c));
 }
 
 inline static std::optional<double> parseIntDouble(double n)

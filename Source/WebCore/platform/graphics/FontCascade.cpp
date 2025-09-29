@@ -342,7 +342,7 @@ NEVER_INLINE float FontCascade::widthForSimpleTextSlow(StringView text, TextDire
 
     auto addGlyphsFromText = [&](GlyphBuffer& glyphBuffer, const Font& font, auto characters) {
         for (size_t i = 0; i < characters.size(); ++i) {
-            auto glyph = font.glyphForCharacter(characters[i]);
+            auto glyph = font.glyphForCharacter(static_cast<char32_t>(characters[i]));
             glyphBuffer.add(glyph, font, font.widthForGlyph(glyph), i);
         }
     };
@@ -1170,7 +1170,7 @@ std::pair<unsigned, bool> FontCascade::expansionOpportunityCountInternal(std::sp
     }
     if (direction == TextDirection::LTR) {
         for (size_t i = 0; i < characters.size(); ++i) {
-            char32_t character = characters[i];
+            auto character = static_cast<char32_t>(characters[i]);
             if (treatAsSpace(character)) {
                 ++count;
                 isAfterExpansion = true;
@@ -1191,7 +1191,7 @@ std::pair<unsigned, bool> FontCascade::expansionOpportunityCountInternal(std::sp
         }
     } else {
         for (size_t i = characters.size(); i > 0; --i) {
-            char32_t character = characters[i - 1];
+            auto character = static_cast<char32_t>(characters[i - 1]);
             if (treatAsSpace(character)) {
                 ++count;
                 isAfterExpansion = true;
@@ -1240,11 +1240,11 @@ bool FontCascade::leftExpansionOpportunity(StringView stringView, TextDirection 
 
     char32_t initialCharacter;
     if (direction == TextDirection::LTR) {
-        initialCharacter = stringView[0];
+        initialCharacter = static_cast<char32_t>(stringView[0]);
         if (U16_IS_LEAD(initialCharacter) && stringView.length() > 1 && U16_IS_TRAIL(stringView[1]))
             initialCharacter = U16_GET_SUPPLEMENTARY(initialCharacter, stringView[1]);
     } else {
-        initialCharacter = stringView[stringView.length() - 1];
+        initialCharacter = static_cast<char32_t>(stringView[stringView.length() - 1]);
         if (U16_IS_TRAIL(initialCharacter) && stringView.length() > 1 && U16_IS_LEAD(stringView[stringView.length() - 2]))
             initialCharacter = U16_GET_SUPPLEMENTARY(stringView[stringView.length() - 2], initialCharacter);
     }
@@ -1259,11 +1259,11 @@ bool FontCascade::rightExpansionOpportunity(StringView stringView, TextDirection
 
     char32_t finalCharacter;
     if (direction == TextDirection::LTR) {
-        finalCharacter = stringView[stringView.length() - 1];
+        finalCharacter = static_cast<char32_t>(stringView[stringView.length() - 1]);
         if (U16_IS_TRAIL(finalCharacter) && stringView.length() > 1 && U16_IS_LEAD(stringView[stringView.length() - 2]))
             finalCharacter = U16_GET_SUPPLEMENTARY(stringView[stringView.length() - 2], finalCharacter);
     } else {
-        finalCharacter = stringView[0];
+        finalCharacter = static_cast<char32_t>(stringView[0]);
         if (U16_IS_LEAD(finalCharacter) && stringView.length() > 1 && U16_IS_TRAIL(stringView[1]))
             finalCharacter = U16_GET_SUPPLEMENTARY(finalCharacter, stringView[1]);
     }
@@ -1332,7 +1332,7 @@ static GlyphUnderlineType computeUnderlineType(const TextRun& textRun, const Gly
     // In general, we want to skip descenders. However, skipping descenders on CJK characters leads to undesirable renderings,
     // so we want to draw through CJK characters (on a character-by-character basis).
     // FIXME: The CSS spec says this should instead be done by the user-agent stylesheet using the lang= attribute.
-    char32_t baseCharacter;
+    UChar32 baseCharacter;
     auto offsetInString = glyphBuffer.checkedStringOffsetAt(index, textRun.length());
     if (!offsetInString)
         return GlyphUnderlineType::SkipDescenders;
@@ -1385,14 +1385,14 @@ std::optional<GlyphData> FontCascade::getEmphasisMarkGlyphData(const AtomString&
     if (mark.isEmpty())
         return std::nullopt;
 
-    char32_t character;
+    UChar32 character;
     if (!mark.is8Bit()) {
         size_t i = 0;
         auto span = mark.span16();
         U16_NEXT(span, i, span.size(), character);
         ASSERT(U16_IS_SINGLE(character)); // The CSS parser replaces unpaired surrogates with the object replacement character.
     } else
-        character = mark[0];
+        character = static_cast<UChar32>(mark[0]);
 
     std::optional<GlyphData> glyphData(glyphDataForCharacter(character, false, EmphasisMarkVariant));
     return glyphData.value().isValid() ? glyphData : std::nullopt;

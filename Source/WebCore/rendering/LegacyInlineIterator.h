@@ -281,7 +281,7 @@ inline void LegacyInlineIterator::incrementByCodePointInTextNode()
         ++m_pos;
         return;
     }
-    char32_t character;
+    UChar32 character;
     auto characters = text.span16();
     U16_NEXT(characters, m_pos, text.length(), character);
 }

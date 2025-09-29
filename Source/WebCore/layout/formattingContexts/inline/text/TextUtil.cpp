@@ -141,7 +141,7 @@ static void fallbackFontsForRunWithIterator(SingleThreadWeakHashSet<const Font>&
     auto isSmallCaps = fontCascade.isSmallCaps();
     Ref primaryFont = fontCascade.primaryFont();
 
-    char32_t currentCharacter = 0;
+    UChar32 currentCharacter = 0;
     unsigned clusterLength = 0;
     while (textIterator.consume(currentCharacter, clusterLength)) {
 
@@ -199,7 +199,7 @@ static TextUtil::EnclosingAscentDescent enclosingGlyphBoundsForRunWithIterator(c
     auto isSmallCaps = fontCascade.isSmallCaps();
     Ref primaryFont = fontCascade.primaryFont();
 
-    char32_t currentCharacter = 0;
+    UChar32 currentCharacter = 0;
     unsigned clusterLength = 0;
     while (textIterator.consume(currentCharacter, clusterLength)) {
 
@@ -565,7 +565,7 @@ bool TextUtil::containsStrongDirectionalityText(StringView text)
         }
 
         for (auto character : span) {
-            if (mayBeBidiRTL(character))
+            if (mayBeBidiRTL(static_cast<char32_t>(character)))
                 return true;
         }
         return false;
@@ -588,7 +588,7 @@ size_t TextUtil::firstUserPerceivedCharacterLength(const InlineTextBox& inlineTe
     if (textContent.is8Bit())
         return 1;
     if (inlineTextBox.canUseSimpleFontCodePath()) {
-        char32_t character;
+        UChar32 character;
         size_t endOfCodePoint = startPosition;
         auto characters = textContent.span16();
         U16_NEXT(characters, endOfCodePoint, textContent.length(), character);
@@ -691,7 +691,7 @@ template<typename CharacterType>
 static bool canUseSimplifiedTextMeasuringForCharacters(std::span<const CharacterType> characters, const FontCascade& fontCascade, const Font& primaryFont, bool whitespaceIsCollapsed)
 {
     for (auto character : characters) {
-        if (!fontCascade.canUseSimplifiedTextMeasuring(character, AutoVariant, whitespaceIsCollapsed, primaryFont))
+        if (!fontCascade.canUseSimplifiedTextMeasuring(static_cast<char32_t>(character), AutoVariant, whitespaceIsCollapsed, primaryFont))
             return false;
     }
     return true;
@@ -741,7 +741,7 @@ char32_t TextUtil::lastBaseCharacterFromText(StringView string)
         return 0;
 
     for (size_t characterIndex = string.length(); characterIndex > 0; --characterIndex) {
-        auto character = string.characterAt(characterIndex - 1);
+        auto character = static_cast<char32_t>(string.characterAt(characterIndex - 1));
         if (!isCombiningMark(character))
             return character;
     }

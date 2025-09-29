@@ -56,8 +56,8 @@ template <class T> concept YarrSyntaxCheckable = requires (T& checker, Vector<Ve
     { checker.atomBuiltInCharacterClass(BuiltInCharacterClassID { }, bool { }) } -> std::same_as<void>;
     { checker.atomCharacterClassBegin(bool { }) } -> std::same_as<void>;
     { checker.atomCharacterClassBegin() } -> std::same_as<void>;
-    { checker.atomCharacterClassAtom(char16_t { }) } -> std::same_as<void>;
-    { checker.atomCharacterClassRange(char16_t { }, char16_t { }) } -> std::same_as<void>;
+    { checker.atomCharacterClassAtom(char32_t { }) } -> std::same_as<void>;
+    { checker.atomCharacterClassRange(char32_t { }, char32_t { }) } -> std::same_as<void>;
     { checker.atomPatternCharacter(char32_t { }, bool { }) } -> std::same_as<void>;
     { checker.atomCharacterClassBuiltIn(BuiltInCharacterClassID { }, bool { }) } -> std::same_as<void>;
     { checker.atomClassStringDisjunction(disjunctionStrings) } -> std::same_as<void>;
@@ -1943,7 +1943,7 @@ private:
     char32_t peek()
     {
         ASSERT(m_index < m_size);
-        return m_data[m_index];
+        return static_cast<char32_t>(m_data[m_index]);
     }
 
     bool peekIsDigit()
@@ -2044,7 +2044,7 @@ private:
     char32_t consume()
     {
         ASSERT(m_index < m_size);
-        return m_data[m_index++];
+        return static_cast<char32_t>(m_data[m_index++]);
     }
 
     unsigned consumeDigit()

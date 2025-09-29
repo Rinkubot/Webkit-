@@ -63,14 +63,14 @@ template<> char32_t next<Replacement::ReplaceInvalidSequences, char8_t>(std::spa
 
 template<> char32_t next<Replacement::None, char16_t>(std::span<const char16_t> characters, size_t& offset)
 {
-    char32_t character;
+    UChar32 character;
     U16_NEXT(characters, offset, characters.size(), character);
     return U_IS_SURROGATE(character) ? sentinelCodePoint : character;
 }
 
 template<> char32_t next<Replacement::ReplaceInvalidSequences, char16_t>(std::span<const char16_t> characters, size_t& offset)
 {
-    char32_t character;
+    UChar32 character;
     U16_NEXT_OR_FFFD(characters, offset, characters.size(), character);
     return character;
 }
@@ -177,7 +177,7 @@ UTF16LengthWithHash computeUTF16LengthWithHash(std::span<const char8_t> source)
         if (character == sentinelCodePoint)
             return { };
         if (U_IS_BMP(character)) {
-            hasher.addCharacter(character);
+            hasher.addCharacter(static_cast<char16_t>(character));
             ++lengthUTF16;
         } else {
             hasher.addCharacter(U16_LEAD(character));

@@ -4036,7 +4036,7 @@ static char32_t characterForCharacterOffset(const CharacterOffset& characterOffs
     if (characterOffset.isNull() || !characterOffset.node->isTextNode())
         return 0;
 
-    char32_t ch = 0;
+    UChar32 ch = 0;
     unsigned offset = characterOffset.startIndex + characterOffset.offset;
     if (offset < characterOffset.node->textContent().length()) {
         // FIXME: Remove IGNORE_CLANG_WARNINGS macros once one of <rdar://problem/58615489&58615391> is fixed.

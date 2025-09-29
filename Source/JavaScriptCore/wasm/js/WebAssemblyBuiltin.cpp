@@ -676,7 +676,7 @@ DEFINE_BUILTIN_IMPLEMENTATION_I32(jsstring, codePointAt, JSGlobalObject* globalO
     if (view->is8Bit())
         result = view->span8()[index];
     else {
-        char32_t character;
+        UChar32 character;
         auto characters = view->span16();
         unsigned i = static_cast<unsigned>(index);
         U16_NEXT(characters, i, length, character);

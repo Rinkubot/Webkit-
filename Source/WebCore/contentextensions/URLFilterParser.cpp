@@ -38,6 +38,8 @@ namespace WebCore {
 
 namespace ContentExtensions {
 
+// This class must match the YarrParser Delegate interface documented in
+// Yarr::parse in YarrParser.h.
 class PatternParser {
 public:
     explicit PatternParser(bool patternIsCaseSensitive)
@@ -76,7 +78,7 @@ public:
         return m_parseStatus;
     }
 
-    void atomPatternCharacter(char16_t character, bool)
+    void atomPatternCharacter(char32_t character, bool)
     {
         if (hasError())
             return;
@@ -179,7 +181,7 @@ public:
         m_floatingTerm = Term(Term::CharacterSetTerm, inverted);
     }
 
-    void atomCharacterClassAtom(char16_t character)
+    void atomCharacterClassAtom(char32_t character)
     {
         if (hasError())
             return;
@@ -189,10 +191,11 @@ public:
             return;
         }
 
-        m_floatingTerm.addCharacter(character, m_patternIsCaseSensitive);
+        // FIXME: This cast to char16_t is probably not correct.
+        m_floatingTerm.addCharacter(static_cast<char16_t>(character), m_patternIsCaseSensitive);
     }
 
-    void atomCharacterClassRange(char16_t a, char16_t b)
+    void atomCharacterClassRange(char32_t a, char32_t b)
     {
         if (hasError())
             return;
@@ -203,7 +206,7 @@ public:
         ASSERT(isASCII(b));
 
         for (unsigned i = a; i <= b; ++i)
-            m_floatingTerm.addCharacter(static_cast<char16_t>(i), m_patternIsCaseSensitive);
+            m_floatingTerm.addCharacter(i, m_patternIsCaseSensitive);
     }
 
     void atomClassStringDisjunction(Vector<Vector<char32_t>>)

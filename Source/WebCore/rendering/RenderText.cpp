@@ -211,7 +211,7 @@ static inline size_t capitalizeCharacter(String textContent, unsigned startChara
     auto content = textContent.span16().subspan(startCharacterOffset);
     auto contentIterator = SurrogatePairAwareTextIterator { content, startCharacterOffset, textContent.length() };
     unsigned capitalizedContentLength = 0;
-    char32_t currentCharacter = 0;
+    UChar32 currentCharacter = 0;
     contentIterator.consume(currentCharacter, capitalizedContentLength);
     if (startCharacterOffset + capitalizedContentLength > textContent.length()) {
         ASSERT_NOT_REACHED();
@@ -1563,7 +1563,7 @@ Vector<char16_t> RenderText::previousCharacter() const
             auto previousCharacterLength = [&] {
                 auto contentIterator = SurrogatePairAwareTextIterator { previousString.span16(), 0, previousString.length() };
                 unsigned characterLength = 0;
-                char32_t currentCharacter = 0;
+                UChar32 currentCharacter = 0;
                 while (contentIterator.consume(currentCharacter, characterLength))
                     contentIterator.advance(characterLength);
                 return characterLength;

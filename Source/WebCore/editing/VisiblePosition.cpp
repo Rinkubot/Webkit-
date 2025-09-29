@@ -629,7 +629,7 @@ char32_t VisiblePosition::characterAfter() const
     if (offset >= length)
         return 0;
 
-    char32_t ch;
+    UChar32 ch;
     U16_NEXT(textNode->data(), offset, length, ch);
     return ch;
 }
