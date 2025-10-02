@@ -315,7 +315,7 @@ static bool videoEncoderSetEncoder(WebKitVideoEncoder* self, EncoderId encoderId
 
     // Keep videoconvertscale disabled for now due to some performance issues.
     // https://gitlab.freedesktop.org/gstreamer/gstreamer/-/issues/3815
-    auto useVideoConvertScale = StringView::fromLatin1(std::getenv("WEBKIT_GST_USE_VIDEOCONVERT_SCALE"));
+    auto useVideoConvertScale = CStringView::unsafeFromUTF8(std::getenv("WEBKIT_GST_USE_VIDEOCONVERT_SCALE"));
     GRefPtr<GstElement> videoConvert, videoScale;
     if (useVideoConvertScale == "1"_s) {
         videoConvert = makeGStreamerElement("videoconvertscale"_s);

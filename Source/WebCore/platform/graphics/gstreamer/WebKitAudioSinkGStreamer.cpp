@@ -59,8 +59,8 @@ WEBKIT_DEFINE_TYPE_WITH_CODE(WebKitAudioSink, webkit_audio_sink, GST_TYPE_BIN,
 IGNORE_CLANG_WARNINGS_BEGIN("unsafe-buffer-usage-in-libc-call")
 static bool webKitAudioSinkConfigure(WebKitAudioSink* sink)
 {
-    const char* value = g_getenv("WEBKIT_GST_ENABLE_AUDIO_MIXER");
-    if (value && !strcmp(value, "1")) {
+    auto value = CStringView::unsafeFromUTF8(g_getenv("WEBKIT_GST_ENABLE_AUDIO_MIXER"));
+    if (value == "1"_s) {
         if (!GStreamerAudioMixer::isAvailable()) {
             GST_WARNING("Internal audio mixing request cannot be fulfilled.");
             return false;

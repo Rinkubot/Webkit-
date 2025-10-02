@@ -71,7 +71,8 @@ void GStreamerQuirkWesteros::configureElement(GstElement* element, const OptionS
     if (!characteristics.contains(ElementRuntimeCharacteristics::IsMediaStream))
         return;
 
-    if (!g_strcmp0(G_OBJECT_TYPE_NAME(G_OBJECT(element)), "GstWesterosSink") && gstObjectHasProperty(element, "immediate-output"_s)) {
+    if (CStringView::unsafeFromUTF8(G_OBJECT_TYPE_NAME(G_OBJECT(element))) == "GstWesterosSink"_s
+        && gstObjectHasProperty(element, "immediate-output"_s)) {
         GST_INFO("Enable 'immediate-output' in WesterosSink");
         g_object_set(element, "immediate-output", TRUE, nullptr);
     }
@@ -79,8 +80,8 @@ void GStreamerQuirkWesteros::configureElement(GstElement* element, const OptionS
 
 std::optional<bool> GStreamerQuirkWesteros::isHardwareAccelerated(GstElementFactory* factory)
 {
-    auto view = StringView::fromLatin1(GST_OBJECT_NAME(factory));
-    if (view.startsWith("westeros"_s))
+    auto factoryName = String::fromUTF8(GST_OBJECT_NAME(factory));
+    if (factoryName.startsWith("westeros"_s))
         return true;
 
     return std::nullopt;

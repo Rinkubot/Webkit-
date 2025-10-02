@@ -94,7 +94,7 @@ RTCRtpParameters GStreamerRtpReceiverBackend::getParameters()
             if (!name.startsWith("extmap-"_s))
                 return true;
 
-            auto extensionId = parseInteger<unsigned short>(name.toStringWithoutCopying().substring(7));
+            auto extensionId = parseInteger<unsigned short>(name.substring(7));
             if (!extensionId)
                 return true;
 

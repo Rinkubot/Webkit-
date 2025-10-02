@@ -294,7 +294,7 @@ public:
         GRefPtr<GstElement> encoder = nullptr;
         g_object_get(webrtcencoder.get(), "encoder", &encoder.outPtr(), NULL);
         if (!encoder) {
-            GST_INFO("No encoder found for %s", Caps());
+            GST_INFO("No encoder found for %s", Caps().characters());
             return nullptr;
         }
 
@@ -309,9 +309,9 @@ public:
         }
     }
 
-    virtual const gchar* Caps()
+    virtual ASCIILiteral Caps()
     {
-        return nullptr;
+        return { };
     }
 
     virtual std::vector<webrtc::SdpVideoFormat> ConfigureSupportedCodec()
@@ -360,7 +360,7 @@ public:
         return supportedH264Formats();
     }
 
-    const gchar* Caps() final { return "video/x-h264"; }
+    ASCIILiteral Caps() final { return "video/x-h264"_s; }
     ASCIILiteral Name() final { return "h264"_s; }
     webrtc::SdpVideoFormat sdpVideoFormat() final { return webrtc::SdpVideoFormat::H264(); }
     webrtc::VideoCodecType CodecType() final { return webrtc::kVideoCodecH264; }

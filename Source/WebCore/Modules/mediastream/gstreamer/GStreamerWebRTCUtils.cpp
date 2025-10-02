@@ -558,12 +558,12 @@ std::optional<Ref<RTCCertificate>> generateCertificate(Ref<SecurityOrigin>&& ori
     return RTCCertificate::create(WTFMove(origin), expirationTime.milliseconds(), WTFMove(fingerprints), WTFMove(pem), WTFMove(serializedPrivateKey));
 }
 
-bool sdpMediaHasAttributeKey(const GstSDPMedia* media, const char* key)
+bool sdpMediaHasAttributeKey(const GstSDPMedia* media, ASCIILiteral key)
 {
     unsigned len = gst_sdp_media_attributes_len(media);
     for (unsigned i = 0; i < len; i++) {
         const auto* attribute = gst_sdp_media_get_attribute(media, i);
-        if (!g_strcmp0(attribute->key, key))
+        if (CStringView::unsafeFromUTF8(attribute->key) == key)
             return true;
     }
 
@@ -641,13 +641,14 @@ GstWebRTCRTPTransceiverDirection getDirectionFromSDPMedia(const GstSDPMedia* med
     for (unsigned i = 0; i < gst_sdp_media_attributes_len(media); i++) {
         const auto* attribute = gst_sdp_media_get_attribute(media, i);
 
-        if (!g_strcmp0(attribute->key, "sendonly"))
+        auto key = CStringView::unsafeFromUTF8(attribute->key);
+        if (key == "sendonly"_s)
             return GST_WEBRTC_RTP_TRANSCEIVER_DIRECTION_SENDONLY;
-        if (!g_strcmp0(attribute->key, "sendrecv"))
+        if (key == "sendrecv"_s)
             return GST_WEBRTC_RTP_TRANSCEIVER_DIRECTION_SENDRECV;
-        if (!g_strcmp0(attribute->key, "recvonly"))
+        if (key == "recvonly"_s)
             return GST_WEBRTC_RTP_TRANSCEIVER_DIRECTION_RECVONLY;
-        if (!g_strcmp0(attribute->key, "inactive"))
+        if (key == "inactive"_s)
             return GST_WEBRTC_RTP_TRANSCEIVER_DIRECTION_INACTIVE;
     }
 
@@ -660,16 +661,16 @@ GRefPtr<GstCaps> capsFromSDPMedia(const GstSDPMedia* media)
     unsigned numberOfFormats = gst_sdp_media_formats_len(media);
     auto caps = adoptGRef(gst_caps_new_empty());
     for (unsigned i = 0; i < numberOfFormats; i++) {
-        const char* rtpMapValue = gst_sdp_media_get_attribute_val_n(media, "rtpmap", i);
+        auto rtpMapValue = CStringView::unsafeFromUTF8(gst_sdp_media_get_attribute_val_n(media, "rtpmap", i));
         if (!rtpMapValue) {
             GST_DEBUG("Skipping media format without rtpmap");
             continue;
         }
-        auto rtpMap = StringView::fromLatin1(rtpMapValue);
+        auto rtpMap = rtpMapValue.toString();
         auto components = rtpMap.split(' ');
         auto payloadType = parseInteger<int>(*components.begin());
         if (!payloadType) {
-            GST_WARNING("Invalid payload type in rtpmap %s", rtpMap.utf8().data());
+            GST_WARNING("Invalid payload type in rtpmap %s", rtpMapValue.utf8());
             continue;
         }
 
@@ -708,18 +709,18 @@ GRefPtr<GstCaps> capsFromSDPMedia(const GstSDPMedia* media)
                 if (!fieldId.startsWith("extmap-"_s))
                     return true;
 
-                StringView uri;
+                CStringView uri;
                 if (G_VALUE_HOLDS_STRING(value))
-                    uri = StringView::fromLatin1(g_value_get_string(value));
+                    uri = CStringView::unsafeFromUTF8(g_value_get_string(value));
                 else if (GST_VALUE_HOLDS_ARRAY(value) && gst_value_array_get_size(value) >= 2) {
                     // Handle the case where the extension is declared as an array (direction, uri, parameters).
                     const auto uriValue = gst_value_array_get_value(value, 1);
-                    uri = StringView::fromLatin1(g_value_get_string(uriValue));
+                    uri = CStringView::unsafeFromUTF8(g_value_get_string(uriValue));
                 }
                 if (uri.isEmpty()) [[unlikely]]
                     return true;
 
-                return GStreamerRegistryScanner::singleton().isRtpHeaderExtensionSupported(uri);
+                return GStreamerRegistryScanner::singleton().isRtpHeaderExtensionSupported(uri.toString());
             });
 
             // Align with caps from RealtimeOutgoingAudioSourceGStreamer
@@ -735,7 +736,7 @@ void setSsrcAudioLevelVadOn(GstStructure* structure)
 {
     unsigned totalFields = gst_structure_n_fields(structure);
     for (unsigned i = 0; i < totalFields; i++) {
-        String fieldName = unsafeSpan(gst_structure_nth_field_name(structure, i));
+        auto fieldName = String::fromUTF8(gst_structure_nth_field_name(structure, i));
         if (!fieldName.startsWith("extmap-"_s))
             continue;
 
@@ -743,8 +744,8 @@ void setSsrcAudioLevelVadOn(GstStructure* structure)
         if (!G_VALUE_HOLDS_STRING(value))
             continue;
 
-        const char* uri = g_value_get_string(value);
-        if (!g_str_equal(uri, GST_RTP_HDREXT_BASE "ssrc-audio-level"))
+        auto uri = CStringView::unsafeFromUTF8(g_value_get_string(value));
+        if (uri != GST_RTP_HDREXT_BASE "ssrc-audio-level"_s)
             continue;
 
         GValue arrayValue G_VALUE_INIT;
@@ -756,7 +757,7 @@ void setSsrcAudioLevelVadOn(GstStructure* structure)
         g_value_set_static_string(&stringValue, "");
         gst_value_array_append_value(&arrayValue, &stringValue);
 
-        g_value_set_string(&stringValue, uri);
+        g_value_set_string(&stringValue, uri.utf8());
         gst_value_array_append_value(&arrayValue, &stringValue);
 
         g_value_set_static_string(&stringValue, "vad=on");
@@ -821,7 +822,7 @@ void SDPStringBuilder::appendAttribute(const GstSDPAttribute* attribute)
     if (!attribute->key)
         return;
 
-    StringView key = unsafeSpan(attribute->key);
+    auto key = CStringView::unsafeFromUTF8(attribute->key);
     auto value = String::fromUTF8(attribute->value);
     if (key == "extmap"_s) {
         auto tokens = value.split(' ');
@@ -831,7 +832,7 @@ void SDPStringBuilder::appendAttribute(const GstSDPAttribute* attribute)
             return;
     }
 
-    m_stringBuilder.append("a="_s, key);
+    m_stringBuilder.append("a="_s, key.toString());
     if (!value.isEmpty())
         m_stringBuilder.append(':', value);
     m_stringBuilder.append(CRLF);
@@ -842,9 +843,10 @@ void SDPStringBuilder::appendConnection(const GstSDPConnection* connection)
     if (!connection->nettype || !connection->addrtype || !connection->address)
         return;
 
-    m_stringBuilder.append("c="_s, unsafeSpan(connection->nettype), ' ', unsafeSpan(connection->addrtype), ' ', unsafeSpan(connection->address));
+    m_stringBuilder.append("c="_s, String::fromUTF8(connection->nettype), ' ', String::fromUTF8(connection->addrtype),
+        ' ', String::fromUTF8(connection->address));
     if (gst_sdp_address_is_multicast(connection->nettype, connection->addrtype, connection->address)) {
-        StringView addrType = unsafeSpan(connection->addrtype);
+        auto addrType = CStringView::unsafeFromUTF8(connection->addrtype);
         if (addrType == "IP4"_s)
             m_stringBuilder.append('/', connection->ttl);
         if (connection->addr_number > 1)
@@ -855,7 +857,7 @@ void SDPStringBuilder::appendConnection(const GstSDPConnection* connection)
 
 void SDPStringBuilder::appendBandwidth(const GstSDPBandwidth* bandwidth)
 {
-    m_stringBuilder.append("b="_s, unsafeSpan(bandwidth->bwtype), ':', bandwidth->bandwidth, CRLF);
+    m_stringBuilder.append("b="_s, String::fromUTF8(bandwidth->bwtype), ':', bandwidth->bandwidth, CRLF);
 }
 
 void SDPStringBuilder::appendKey(const GstSDPKey* key)
@@ -863,30 +865,30 @@ void SDPStringBuilder::appendKey(const GstSDPKey* key)
     if (!key->type)
         return;
 
-    m_stringBuilder.append("k="_s, unsafeSpan(key->type));
+    m_stringBuilder.append("k="_s, String::fromUTF8(key->type));
 
     if (key->data)
-        m_stringBuilder.append(':', unsafeSpan(key->data));
+        m_stringBuilder.append(':', String::fromUTF8(key->data));
     m_stringBuilder.append(CRLF);
 }
 
 void SDPStringBuilder::appendMedia(const GstSDPMedia* media)
 {
-    m_stringBuilder.append("m="_s, unsafeSpan(gst_sdp_media_get_media(media)), ' ', gst_sdp_media_get_port(media));
+    m_stringBuilder.append("m="_s, String::fromUTF8(gst_sdp_media_get_media(media)), ' ', gst_sdp_media_get_port(media));
 
     auto ports = gst_sdp_media_get_num_ports(media);
     if (ports > 1)
         m_stringBuilder.append('/', ports);
 
-    m_stringBuilder.append(' ', unsafeSpan(gst_sdp_media_get_proto(media)));
+    m_stringBuilder.append(' ', String::fromUTF8(gst_sdp_media_get_proto(media)));
 
     unsigned totalFormats = gst_sdp_media_formats_len(media);
     for (unsigned i = 0; i < totalFormats; i++)
-        m_stringBuilder.append(' ', unsafeSpan(gst_sdp_media_get_format(media, i)));
+        m_stringBuilder.append(' ', String::fromUTF8(gst_sdp_media_get_format(media, i)));
     m_stringBuilder.append(CRLF);
 
-    if (const char* info = gst_sdp_media_get_information(media))
-        m_stringBuilder.append("i="_s, unsafeSpan(info), CRLF);
+    if (auto info = CStringView::unsafeFromUTF8(gst_sdp_media_get_information(media)))
+        m_stringBuilder.append("i="_s, info.toString(), CRLF);
 
     unsigned totalConnections = gst_sdp_media_connections_len(media);
     for (unsigned i = 0; i < totalConnections; i++)
@@ -911,31 +913,32 @@ String sdpAsString(const GstSDPMessage* sdp)
 
 SDPStringBuilder::SDPStringBuilder(const GstSDPMessage* sdp)
 {
-    m_stringBuilder.append("v="_s, unsafeSpan(gst_sdp_message_get_version(sdp)), CRLF);
+    m_stringBuilder.append("v="_s, String::fromUTF8(gst_sdp_message_get_version(sdp)), CRLF);
 
     const auto origin = gst_sdp_message_get_origin(sdp);
     if (origin->sess_id && origin->sess_version && origin->nettype && origin->addrtype && origin->addr) {
-        m_stringBuilder.append("o="_s, unsafeSpan(origin->username ? origin->username : "-"), ' ', unsafeSpan(origin->sess_id),
-            ' ', unsafeSpan(origin->sess_version), ' ', unsafeSpan(origin->nettype),
-            ' ', unsafeSpan(origin->addrtype), ' ', unsafeSpan(origin->addr), CRLF);
+        m_stringBuilder.append("o="_s, String::fromUTF8(origin->username ? origin->username : "-"), ' ',
+            String::fromUTF8(origin->sess_id), ' ', String::fromUTF8(origin->sess_version), ' ',
+            String::fromUTF8(origin->nettype), ' ', String::fromUTF8(origin->addrtype), ' ',
+            String::fromUTF8(origin->addr), CRLF);
     }
 
-    if (const char* name = gst_sdp_message_get_session_name(sdp))
-        m_stringBuilder.append("s="_s, unsafeSpan(name), CRLF);
+    if (auto name = CStringView::unsafeFromUTF8(gst_sdp_message_get_session_name(sdp)))
+        m_stringBuilder.append("s="_s, name.toString(), CRLF);
 
-    if (const char* info = gst_sdp_message_get_information(sdp))
-        m_stringBuilder.append("i="_s, unsafeSpan(info), CRLF);
+    if (auto info = CStringView::unsafeFromUTF8(gst_sdp_message_get_information(sdp)))
+        m_stringBuilder.append("i="_s, info.toString(), CRLF);
 
-    if (const char* uri = gst_sdp_message_get_uri(sdp))
-        m_stringBuilder.append("u="_s, unsafeSpan(uri), CRLF);
+    if (auto uri = CStringView::unsafeFromUTF8(gst_sdp_message_get_uri(sdp)))
+        m_stringBuilder.append("u="_s, uri.toString(), CRLF);
 
     unsigned totalEmails = gst_sdp_message_emails_len(sdp);
     for (unsigned i = 0; i < totalEmails; i++)
-        m_stringBuilder.append("e="_s, unsafeSpan(gst_sdp_message_get_email(sdp, i)), CRLF);
+        m_stringBuilder.append("e="_s, String::fromUTF8(gst_sdp_message_get_email(sdp, i)), CRLF);
 
     unsigned totalPhones = gst_sdp_message_phones_len(sdp);
     for (unsigned i = 0; i < totalPhones; i++)
-        m_stringBuilder.append("p="_s, unsafeSpan(gst_sdp_message_get_phone(sdp, i)), CRLF);
+        m_stringBuilder.append("p="_s, String::fromUTF8(gst_sdp_message_get_phone(sdp, i)), CRLF);
 
     appendConnection(gst_sdp_message_get_connection(sdp));
 
@@ -950,11 +953,11 @@ SDPStringBuilder::SDPStringBuilder(const GstSDPMessage* sdp)
         for (unsigned i = 0; i < totalTimes; i++) {
             const auto time = gst_sdp_message_get_time(sdp, i);
 
-            m_stringBuilder.append("t="_s, unsafeSpan(time->start), ' ', unsafeSpan(time->stop), CRLF);
+            m_stringBuilder.append("t="_s, String::fromUTF8(time->start), ' ', String::fromUTF8(time->stop), CRLF);
             if (time->repeat) {
-                m_stringBuilder.append("r="_s, unsafeSpan(g_array_index(time->repeat, char*, 0)));
+                m_stringBuilder.append("r="_s, String::fromUTF8(g_array_index(time->repeat, char*, 0)));
                 for (unsigned ii = 0; ii < time->repeat->len; ii++)
-                    m_stringBuilder.append(' ', unsafeSpan(g_array_index(time->repeat, char*, i)));
+                    m_stringBuilder.append(' ', String::fromUTF8(g_array_index(time->repeat, char*, i)));
                 m_stringBuilder.append(CRLF);
             }
         }
@@ -962,10 +965,10 @@ SDPStringBuilder::SDPStringBuilder(const GstSDPMessage* sdp)
 
     if (unsigned totalZones = gst_sdp_message_zones_len(sdp)) {
         const auto zone = gst_sdp_message_get_zone(sdp, 0);
-        m_stringBuilder.append("z="_s, unsafeSpan(zone->time), ' ', unsafeSpan(zone->typed_time));
+        m_stringBuilder.append("z="_s, String::fromUTF8(zone->time), ' ', String::fromUTF8(zone->typed_time));
         for (unsigned i = 1; i < totalZones; i++) {
             const auto zone = gst_sdp_message_get_zone(sdp, i);
-            m_stringBuilder.append(' ', unsafeSpan(zone->time), ' ', unsafeSpan(zone->typed_time));
+            m_stringBuilder.append(' ', String::fromUTF8(zone->time), ' ', String::fromUTF8(zone->typed_time));
         }
         m_stringBuilder.append(CRLF);
     }
@@ -986,7 +989,7 @@ bool sdpMediaHasRTPHeaderExtension(const GstSDPMedia* media, const String& uri)
     unsigned totalAttributes = gst_sdp_media_attributes_len(media);
     for (unsigned i = 0; i < totalAttributes; i++) {
         const auto attribute = gst_sdp_media_get_attribute(media, i);
-        auto key = StringView::fromLatin1(attribute->key);
+        auto key = CStringView::unsafeFromUTF8(attribute->key);
         if (key != "extmap"_s)
             continue;
 
@@ -1135,7 +1138,7 @@ static HashMap<String, unsigned> getRTPHeaderExtensionMappingFromSDPMedia(const 
     HashMap<String, unsigned> result;
     for (unsigned i = 0; i < gst_sdp_media_attributes_len(media); i++) {
         const auto attribute = gst_sdp_media_get_attribute(media, i);
-        auto key = StringView::fromLatin1(attribute->key);
+        auto key = CStringView::unsafeFromUTF8(attribute->key);
         if (key != "extmap"_s)
             continue;
 

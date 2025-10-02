@@ -42,7 +42,7 @@ typedef MediaSourcePrivateGStreamer::RegisteredTrack RegisteredTrack;
 #if !LOG_DISABLED || ENABLE(ENCRYPTED_MEDIA)
 struct PadProbeInformation {
     AppendPipeline* appendPipeline;
-    const char* description;
+    ASCIILiteral description;
     gulong probeId;
 };
 #endif
@@ -61,9 +61,9 @@ public:
 
 private:
 #ifndef GST_DISABLE_GST_DEBUG
-    static const char * streamTypeToString(StreamType);
+    static ASCIILiteral streamTypeToString(StreamType);
 #endif
-    static const char * streamTypeToStringLower(StreamType);
+    static ASCIILiteral streamTypeToStringLower(StreamType);
 
     struct Track {
         // Track objects are created on pad-added for the first initialization segment, and destroyed after

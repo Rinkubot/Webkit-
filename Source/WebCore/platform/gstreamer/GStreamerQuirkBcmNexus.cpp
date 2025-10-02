@@ -48,8 +48,8 @@ GStreamerQuirkBcmNexus::GStreamerQuirkBcmNexus()
 
 std::optional<bool> GStreamerQuirkBcmNexus::isHardwareAccelerated(GstElementFactory* factory)
 {
-    auto view = StringView::fromLatin1(GST_OBJECT_NAME(factory));
-    if (view.startsWith("brcm"_s))
+    auto factoryName = String::fromUTF8(GST_OBJECT_NAME(factory));
+    if (factoryName.startsWith("brcm"_s))
         return true;
 
     return std::nullopt;
