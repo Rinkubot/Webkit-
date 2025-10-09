@@ -226,11 +226,15 @@ end
 const maxFrameExtentForSlowPathCall = constexpr maxFrameExtentForSlowPathCall
 
 if X86_64 or ARM64 or ARM64E or RISCV64
-    const CalleeSaveSpaceAsVirtualRegisters = 4
+    if ASSERT_ENABLED
+        const CalleeSaveSpaceAsVirtualRegisters = 4 + 8
+    else
+        const CalleeSaveSpaceAsVirtualRegisters = 4
+    end
 elsif C_LOOP
     const CalleeSaveSpaceAsVirtualRegisters = 1
 elsif ARMv7
-    const CalleeSaveSpaceAsVirtualRegisters = 1
+    const CalleeSaveSpaceAsVirtualRegisters = 1 + 8 * 2
 else
     const CalleeSaveSpaceAsVirtualRegisters = 0
 end
@@ -420,7 +424,7 @@ if JSVALUE64
     const PC = t4 # When changing this, make sure LLIntPC is up to date in LLIntPCRanges.h
     if ARM64 or ARM64E or RISCV64
         const metadataTable = csr6
-        const PB = csr7
+        const PB = csr1
         const numberTag = csr8
         const notCellMask = csr9
     elsif X86_64
@@ -971,8 +975,8 @@ macro preserveCalleeSavesUsedByLLInt()
         storep PB, -4[cfr]
         storep metadataTable, -8[cfr]
     elsif ARM64 or ARM64E
-        storepairq csr8, csr9, -16[cfr]
-        storepairq csr6, csr7, -32[cfr]
+        storepairq csr8, csr9, -8 * 8 -16[cfr]
+        storepairq csr6, csr7, -8 * 8 -32[cfr]
     elsif X86_64
         storep csr4, -8[cfr]
         storep csr3, -16[cfr]
@@ -984,6 +988,16 @@ macro preserveCalleeSavesUsedByLLInt()
         storep csr7, -24[cfr]
         storep csr6, -32[cfr]
     end
+    if ASSERT_ENABLED
+        stored csfr7, -8 * 1[cfr]
+        stored csfr6, -8 * 2[cfr]
+        stored csfr5, -8 * 3[cfr]
+        stored csfr4, -8 * 4[cfr]
+        stored csfr3, -8 * 5[cfr]
+        stored csfr2, -8 * 6[cfr]
+        stored csfr1, -8 * 7[cfr]
+        stored csfr0, -8 * 8[cfr]
+    end
 end
 
 macro restoreCalleeSavesUsedByLLInt()
@@ -993,8 +1007,8 @@ macro restoreCalleeSavesUsedByLLInt()
         loadp -4[cfr], PB
         loadp -8[cfr], metadataTable
     elsif ARM64 or ARM64E
-        loadpairq -32[cfr], csr6, csr7
-        loadpairq -16[cfr], csr8, csr9
+        loadpairq -8 * 8 -32[cfr], csr6, csr7
+        loadpairq -8 * 8 -16[cfr], csr8, csr9
     elsif X86_64
         loadp -32[cfr], csr1
         loadp -24[cfr], csr2
@@ -1005,6 +1019,16 @@ macro restoreCalleeSavesUsedByLLInt()
         loadp -24[cfr], csr7
         loadp -16[cfr], csr8
         loadp -8[cfr], csr9
+    end
+    if ASSERT_ENABLED
+        loadd -8 * 1[cfr], csfr7
+        loadd -8 * 2[cfr], csfr6
+        loadd -8 * 3[cfr], csfr5
+        loadd -8 * 4[cfr], csfr4
+        loadd -8 * 5[cfr], csfr3
+        loadd -8 * 6[cfr], csfr2
+        loadd -8 * 7[cfr], csfr1
+        loadd -8 * 8[cfr], csfr0
     end
 end
 
@@ -1824,13 +1848,12 @@ macro frameForCalleeSaveVerification()
     vmEntryRecord(cfr, scratch)
     leap VMEntryRecord::calleeSaveRegistersBuffer[scratch], scratch
     forEachGPCalleeSave(macro (reg, index)
-        bqeq index * MachineRegisterSize[scratch], reg, .ok
+        bpeq index * MachineRegisterSize[scratch], reg, .ok
         break
     .ok:
     end)
     forEachFPCalleeSave(macro (reg, index)
-        fd2q reg, t3
-        bqeq (index + (constexpr GPRInfo::numberOfCalleeSaveRegisters)) * MachineRegisterSize[scratch], t3, .ok
+        bdeq (index + (constexpr GPRInfo::numberOfCalleeSaveRegisters)) * MachineRegisterSize[scratch], reg, .ok
         break
     .ok:
     end)
@@ -2295,7 +2318,6 @@ if JSVALUE64
 else
     include LowLevelInterpreter32_64
 end
-
 
 # Value-representation-agnostic code.
 macro slowPathOp(opcodeName)

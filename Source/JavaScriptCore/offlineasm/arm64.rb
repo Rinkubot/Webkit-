@@ -181,6 +181,10 @@ class RegisterID
             arm64GPRName('x11', kind)
         when 't12'
             arm64GPRName('x12', kind)
+        when 'x14'
+            arm64GPRName('x14', kind)
+        when 'x15'
+            arm64GPRName('x15', kind)
         when 'cfr'
             arm64GPRName('x29', kind)
         when 'csr0'
@@ -892,6 +896,25 @@ def emitARM64Compare(operands, kind, compareCode)
     $asm.puts "csinc #{operands[-1].arm64Operand(:word)}, wzr, wzr, #{compareCode}"
 end
 
+def emitARM64RegisterPairStitch(pair)
+    if pair.reg2.is_a? RegisterID
+        $asm.puts "orr #{pair.reg1.arm64Operand(:quad)}, #{pair.reg1.arm64Operand(:quad)}, #{pair.reg2.arm64Operand(:quad)}, lsl \#32"
+    else
+        $asm.puts "fmov w30, #{pair.reg2.arm64Operand(:float)}"
+        $asm.puts "orr #{pair.reg1.arm64Operand(:quad)}, #{pair.reg1.arm64Operand(:quad)}, x30, lsl \#32"
+    end
+end
+
+def emitARM64RegisterPairSplit(pair)
+    if pair.reg2.is_a? RegisterID
+        $asm.puts "orr #{pair.reg2.arm64Operand(:quad)}, xzr, #{pair.reg1.arm64Operand(:quad)}, lsr \#32"
+    else
+        $asm.puts "orr x30, xzr, #{pair.reg1.arm64Operand(:quad)}, lsr \#32"
+        $asm.puts "fmov #{pair.reg2.arm64Operand(:float)}, w30"
+    end
+    $asm.puts "bfc #{pair.reg1.arm64Operand(:quad)}, \#32, \#32"
+end
+
 def emitARM64MoveImmediate(value, target)
     numberOfFilledHalfWords = 0
     numberOfZeroHalfWords = 0
@@ -933,6 +956,21 @@ end
 
 class Instruction
     def lowerARM64
+        operands = @operands
+        operands = operands.map do |operand|
+            if operand.is_a?(RegisterPair)
+                emitARM64RegisterPairStitch(operand)
+                next operand.reg1
+            end
+            # Handle pairs in Addresses
+            operand.mapChildren do |c|
+                if c.is_a?(RegisterPair)
+                    emitARM64RegisterPairStitch(c)
+                    next c.reg1
+                end
+                c
+            end
+        end
         case opcode
         when 'addi'
             emitARM64Add("add", operands, :word)
@@ -1404,7 +1442,8 @@ class Instruction
         when "bfiq"
             $asm.puts "bfi #{operands[3].arm64Operand(:quad)}, #{operands[0].arm64Operand(:quad)}, #{operands[1].value}, #{operands[2].value}"
         when "pcrtoaddr"
-            $asm.puts "adr #{operands[1].arm64Operand(:quad)}, #{operands[0].value}"
+            $asm.puts "adrp #{operands[1].arm64Operand(:quad)}, #{operands[0].value}"
+            $asm.puts "add #{operands[1].arm64Operand(:quad)}, #{operands[1].arm64Operand(:quad)}, :lo12:#{operands[0].value}"
         when "globaladdr"
             uid = $asm.newUID
 
@@ -1629,21 +1668,25 @@ class Instruction
             $asm.puts "#endif"
             $asm.puts "str #{operands[0].arm64Operand(:ptr)}, [#{tmp}, #{offset}]"
         when "loadlinkacqb"
-            $asm.puts "ldaxrb #{operands[1].arm64Operand(:word)}, #{operands[0].arm64Operand(:word)}"
+            $asm.puts "ldrb #{operands[1].arm64Operand(:word)}, #{operands[0].arm64Operand(:word)}"
         when "loadlinkacqh"
-            $asm.puts "ldaxrh #{operands[1].arm64Operand(:word)}, #{operands[0].arm64Operand(:word)}"
+            $asm.puts "ldrh #{operands[1].arm64Operand(:word)}, #{operands[0].arm64Operand(:word)}"
         when "loadlinkacqi"
-            $asm.puts "ldaxr #{operands[1].arm64Operand(:word)}, #{operands[0].arm64Operand(:word)}"
+            $asm.puts "ldr #{operands[1].arm64Operand(:word)}, #{operands[0].arm64Operand(:word)}"
         when "loadlinkacqq"
-            $asm.puts "ldaxr #{operands[1].arm64Operand(:quad)}, #{operands[0].arm64Operand(:quad)}"
+            $asm.puts "ldr #{operands[1].arm64Operand(:quad)}, #{operands[0].arm64Operand(:quad)}"
         when "storecondrelb"
-            $asm.puts "stlxrb #{operands[0].arm64Operand(:word)}, #{operands[1].arm64Operand(:word)}, #{operands[2].arm64Operand(:word)}"
+            $asm.puts "strb #{operands[1].arm64Operand(:word)}, #{operands[2].arm64Operand(:word)}"
+            $asm.puts "eor #{operands[0].arm64Operand(:word)}, #{operands[0].arm64Operand(:word)}, #{operands[0].arm64Operand(:word)}"
         when "storecondrelh"
-            $asm.puts "stlxrh #{operands[0].arm64Operand(:word)}, #{operands[1].arm64Operand(:word)}, #{operands[2].arm64Operand(:word)}"
+            $asm.puts "strh #{operands[1].arm64Operand(:word)}, #{operands[2].arm64Operand(:word)}"
+            $asm.puts "eor #{operands[0].arm64Operand(:word)}, #{operands[0].arm64Operand(:word)}, #{operands[0].arm64Operand(:word)}"
         when "storecondreli"
-            $asm.puts "stlxr #{operands[0].arm64Operand(:word)}, #{operands[1].arm64Operand(:word)}, #{operands[2].arm64Operand(:word)}"
+            $asm.puts "str #{operands[1].arm64Operand(:word)}, #{operands[2].arm64Operand(:word)}"
+            $asm.puts "eor #{operands[0].arm64Operand(:word)}, #{operands[0].arm64Operand(:word)}, #{operands[0].arm64Operand(:word)}"
         when "storecondrelq"
-            $asm.puts "stlxr #{operands[0].arm64Operand(:word)}, #{operands[1].arm64Operand(:quad)}, #{operands[2].arm64Operand(:quad)}"
+            $asm.puts "str #{operands[1].arm64Operand(:word)}, #{operands[2].arm64Operand(:word)}"
+            $asm.puts "eor #{operands[0].arm64Operand(:word)}, #{operands[0].arm64Operand(:word)}, #{operands[0].arm64Operand(:word)}"
         when "atomicxchgaddb"
             $asm.puts "ldaddalb #{operands[0].arm64Operand(:word)}, #{operands[2].arm64Operand(:word)}, #{operands[1].arm64SimpleAddressOperand(:word)}"
         when "atomicxchgaddh"
@@ -1733,6 +1776,11 @@ class Instruction
         else
             lowerDefault
         end
+        @operands.each do |operand|
+            if operand.is_a?(RegisterPair)
+                emitARM64RegisterPairSplit(operand) unless opcode.start_with? 'b' or opcode.start_with? 'j'
+            end
+        end
+
     end
 end
-
