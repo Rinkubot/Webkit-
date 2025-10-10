@@ -240,6 +240,13 @@ void ReadableByteStreamController::didStart(JSDOMGlobalObject& globalObject)
     callPullIfNeeded(globalObject);
 }
 
+void ReadableByteStreamController::respondPendingPullIntosOnClose(JSDOMGlobalObject& globalObject)
+{
+    // Part of https://streams.spec.whatwg.org/#readablestream-close
+    while (!m_pendingPullIntos.isEmpty())
+        respond(globalObject, 0);
+}
+
 // https://streams.spec.whatwg.org/#readable-byte-stream-controller-close
 void ReadableByteStreamController::close(JSDOMGlobalObject& globalObject)
 {
