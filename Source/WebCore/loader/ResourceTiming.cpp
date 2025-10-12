@@ -88,7 +88,8 @@ ResourceTiming ResourceTiming::isolatedCopy() const &
         m_initiatorType.isolatedCopy(),
         m_resourceLoadTiming.isolatedCopy(),
         m_networkLoadMetrics.isolatedCopy(),
-        crossThreadCopy(m_serverTiming)
+        crossThreadCopy(m_serverTiming),
+        m_isNavigationalPrefetch
     };
 }
 
@@ -99,7 +100,8 @@ ResourceTiming ResourceTiming::isolatedCopy() &&
         WTFMove(m_initiatorType).isolatedCopy(),
         WTFMove(m_resourceLoadTiming).isolatedCopy(),
         WTFMove(m_networkLoadMetrics).isolatedCopy(),
-        crossThreadCopy(WTFMove(m_serverTiming))
+        crossThreadCopy(WTFMove(m_serverTiming)),
+        m_isNavigationalPrefetch
     };
 }
 

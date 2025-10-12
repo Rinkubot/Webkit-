@@ -396,6 +396,9 @@ void Performance::enqueueLargestContentfulPaint(Ref<LargestContentfulPaint>&& pa
 void Performance::addNavigationTiming(DocumentLoader& documentLoader, Document& document, CachedResource& resource, const DocumentLoadTiming& timing, const NetworkLoadMetrics& metrics)
 {
     m_navigationTiming = PerformanceNavigationTiming::create(m_timeOrigin, resource, timing, metrics, document.eventTiming(), document.securityOrigin(), documentLoader.triggeringAction().type());
+
+    if (metrics.fromPrefetch)
+        m_navigationTiming->resourceTiming().setIsNavigationalPrefetch();
 }
 
 void Performance::documentLoadFinished(const NetworkLoadMetrics& metrics)
