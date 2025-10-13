@@ -142,6 +142,11 @@ enum class AddOrSubtract : bool {
     Subtract
 };
 
+struct ParsedMonthCode {
+    uint8_t monthNumber;
+    bool isLeapMonth;
+};
+
 double nonNegativeModulo(double x, double y);
 WTF::String ellipsizeAt(unsigned maxLength, const WTF::String&);
 PropertyName temporalUnitPluralPropertyName(VM&, TemporalUnit);
@@ -164,7 +169,7 @@ Int128 roundNumberToIncrementInt128(Int128, Int128, RoundingMode);
 Int128 roundNumberToIncrementAsIfPositive(Int128, Int128, RoundingMode);
 double applyUnsignedRoundingMode(double, double, double, UnsignedRoundingMode);
 void rejectObjectWithCalendarOrTimeZone(JSGlobalObject*, JSObject*);
-
+std::optional<StringView> getMonthCode(JSGlobalObject*, JSObject*);
 
 constexpr Int128 lengthInNanoseconds(TemporalUnit unit)
 {
@@ -228,6 +233,12 @@ enum class TemporalDisambiguation : uint8_t {
     Earlier,
     Later,
     Reject,
+};
+
+enum class TemporalDateFormat : uint8_t {
+    Date,
+    YearMonth,
+    MonthDay
 };
 
 } // namespace JSC

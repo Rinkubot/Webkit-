@@ -49,9 +49,10 @@ public:
     DECLARE_INFO;
 
     static ISO8601::PlainDate toPlainDate(JSGlobalObject*, const ISO8601::Duration&);
-    static std::array<std::optional<double>, 3> toPartialDate(JSGlobalObject*, JSObject*);
+    static std::tuple<std::optional<double>, std::optional<double>, std::optional<double>, std::optional<StringView>>
+    toPartialDate(JSGlobalObject*, JSObject*);
 
-    static TemporalPlainDate* from(JSGlobalObject*, JSValue, std::optional<TemporalOverflow>);
+    static TemporalPlainDate* from(JSGlobalObject*, JSValue, std::variant<JSObject*, TemporalOverflow>);
 
     TemporalCalendar* calendar() { return m_calendar.get(this); }
     ISO8601::PlainDate plainDate() const { return m_plainDate; }
