@@ -203,7 +203,7 @@ TemporalPlainDate* TemporalPlainDate::from(JSGlobalObject* globalObject, JSValue
     return { };
 }
 
-std::tuple<std::optional<double>, std::optional<double>, std::optional<double>, std::optional<StringView>>
+std::tuple<std::optional<double>, std::optional<double>, std::optional<double>, std::optional<ParsedMonthCode>>
 TemporalPlainDate::toPartialDate(JSGlobalObject* globalObject, JSObject* temporalDateLike)
 {
     VM& vm = globalObject->vm();
@@ -237,23 +237,14 @@ TemporalPlainDate::toPartialDate(JSGlobalObject* globalObject, JSObject* tempora
 
     JSValue monthCodeProperty = temporalDateLike->get(globalObject, vm.propertyNames->monthCode);
     RETURN_IF_EXCEPTION(scope, { });
-    std::optional<StringView> monthCode;
+    std::optional<ParsedMonthCode> otherMonth;
+    bool monthCodePresent = false;
     if (!monthCodeProperty.isUndefined()) {
-        monthCode = monthCodeProperty.toWTFString(globalObject);
+        auto monthCodeString = monthCodeProperty.toWTFString(globalObject);
         RETURN_IF_EXCEPTION(scope, { });
 
-        auto otherMonth = ISO8601::parseMonthCode(monthCode.value());
-        if (!otherMonth) {
-            throwRangeError(globalObject, scope, "Invalid monthCode property"_s);
-            return { };
-        }
-
-        if (!month)
-            month = otherMonth->monthNumber;
-        else if (month.value() != otherMonth->monthNumber) {
-            throwRangeError(globalObject, scope, "month and monthCode properties must match if both are provided"_s);
-            return { };
-        }
+        otherMonth = ISO8601::parseMonthCode(monthCodeString);
+        monthCodePresent = true;
     }
 
     std::optional<double> year;
@@ -269,7 +260,20 @@ TemporalPlainDate::toPartialDate(JSGlobalObject* globalObject, JSObject* tempora
         }
     }
 
-    return { year, month, day, monthCode };
+    if (monthCodePresent) {
+        if (!otherMonth) {
+            throwRangeError(globalObject, scope, "Invalid monthCode property"_s);
+            return { };
+        }
+        if (!month)
+            month = otherMonth->monthNumber;
+        else if (month.value() != otherMonth->monthNumber) {
+            throwRangeError(globalObject, scope, "month and monthCode properties must match if both are provided"_s);
+            return { };
+        }
+    }
+
+    return { year, month, day, otherMonth };
 }
 
 ISO8601::PlainDate TemporalPlainDate::with(JSGlobalObject* globalObject, JSObject* temporalDateLike, JSValue optionsValue)

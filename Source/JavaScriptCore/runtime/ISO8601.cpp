@@ -1521,28 +1521,17 @@ String monthCode(uint32_t month)
 // https://tc39.es/proposal-temporal/#sec-temporal-parsemonthcode
 std::optional<ParsedMonthCode> parseMonthCode(StringView monthCode)
 {
-    if (!validMonthCode(monthCode))
+    // Allow leap month marker (e.g. "M05L"), even though it doesn't apply to ISO8601 calendar
+    if (monthCode.length() < 3 || monthCode.length() > 4 || !monthCode.startsWith('M') || !isASCIIDigit(monthCode[2]))
         return { };
 
     // 4th code unit must be 'L' because the month code is valid
     auto isLeapMonth = monthCode.length() == 4;
 
     uint8_t monthNumber = monthCode[2] - '0';
-    if (monthCode[1] == '1')
-        monthNumber += 10;
-    else if (monthCode[1] != '0')
-        return { };
+    monthNumber += (monthCode[1] - '0') * 10;
 
     return ParsedMonthCode { monthNumber, isLeapMonth };
-}
-
-bool validMonthCode(StringView monthCode)
-{
-    // Allow leap month marker (e.g. "M05L"), even though it doesn't apply to ISO8601 calendar
-    if (monthCode.length() < 3 || monthCode.length() > 4 || !monthCode.startsWith('M') || !isASCIIDigit(monthCode[2]))
-        return false;
-
-    return true;
 }
 
 ExactTime ExactTime::fromISOPartsAndOffset(int32_t year, uint8_t month, uint8_t day, unsigned hour, unsigned minute, unsigned second, unsigned millisecond, unsigned microsecond, unsigned nanosecond, int64_t offset)

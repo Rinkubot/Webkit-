@@ -149,7 +149,7 @@ JSObject* TemporalCalendar::from(JSGlobalObject* globalObject, JSValue calendarL
 }
 
 // https://tc39.es/proposal-temporal/#sec-temporal-calendarresolvefields
-static void calendarResolveFields(JSGlobalObject* globalObject, std::optional<double> year, double month, std::optional<StringView> monthCode, TemporalDateFormat format)
+static void calendarResolveFields(JSGlobalObject* globalObject, std::optional<double> year, double month, std::optional<ParsedMonthCode> monthCode, TemporalDateFormat format)
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -161,20 +161,17 @@ static void calendarResolveFields(JSGlobalObject* globalObject, std::optional<do
         return;
     }
     if (monthCode) {
-        auto parsedMonthCode = ISO8601::parseMonthCode(*monthCode);
-        if (parsedMonthCode) {
-            if (parsedMonthCode->isLeapMonth) {
-                throwRangeError(globalObject, scope, "iso8601 calendar does not have leap months"_s);
-                return;
-            }
-            if (parsedMonthCode->monthNumber > 12) {
-                throwRangeError(globalObject, scope, "month must be <= 12 with iso8601 calendar"_s);
-                return;
-            }
-            if (month != parsedMonthCode->monthNumber) {
-                throwRangeError(globalObject, scope, "month does not match month code"_s);
-                return;
-            }
+        if (monthCode->isLeapMonth) {
+            throwRangeError(globalObject, scope, "iso8601 calendar does not have leap months"_s);
+            return;
+        }
+        if (monthCode->monthNumber > 12) {
+            throwRangeError(globalObject, scope, "month must be <= 12 with iso8601 calendar"_s);
+            return;
+        }
+        if (month != monthCode->monthNumber) {
+            throwRangeError(globalObject, scope, "month does not match month code"_s);
+            return;
         }
     }
 }
@@ -222,7 +219,8 @@ ISO8601::PlainDate TemporalCalendar::isoDateFromFields(JSGlobalObject* globalObj
 
     JSValue monthCodeProperty = temporalDateLike->get(globalObject, vm.propertyNames->monthCode);
     RETURN_IF_EXCEPTION(scope, { });
-    std::optional<WTF::String> monthCode;
+    std::optional<ParsedMonthCode> otherMonth;
+    bool monthCodePresent = false;
     if (monthCodeProperty.isUndefined()) {
         if (monthProperty.isUndefined()) {
             throwTypeError(globalObject, scope, "Either month or monthCode property must be provided"_s);
@@ -234,10 +232,13 @@ ISO8601::PlainDate TemporalCalendar::isoDateFromFields(JSGlobalObject* globalObj
             return { };
         }
     } else {
-        monthCode = monthCodeProperty.toWTFString(globalObject);
+        monthCodePresent = true;
+        auto monthCodeString = monthCodeProperty.toWTFString(globalObject);
         RETURN_IF_EXCEPTION(scope, { });
 
-        if (!ISO8601::validMonthCode(monthCode.value())) {
+        otherMonth = ISO8601::parseMonthCode(monthCodeString);
+
+        if (!otherMonth) {
             throwRangeError(globalObject, scope, "Invalid monthCode property"_s);
             return { };
         }
@@ -263,14 +264,9 @@ ISO8601::PlainDate TemporalCalendar::isoDateFromFields(JSGlobalObject* globalObj
         }
     }
 
-    // Parse monthCode if applicable
-    if (monthCode) {
-        auto otherMonth = ISO8601::parseMonthCode(monthCode.value());
-
-        if (!otherMonth) {
-            throwRangeError(globalObject, scope, "invalid month code"_s);
-            return { };
-        }
+    // Check month code if applicable
+    if (monthCodePresent) {
+        ASSERT(otherMonth);
 
         // FIXME: ISO8601 calendar assumed
         if (otherMonth->monthNumber < 1 || otherMonth->monthNumber > 12 || otherMonth->isLeapMonth) {
@@ -286,10 +282,10 @@ ISO8601::PlainDate TemporalCalendar::isoDateFromFields(JSGlobalObject* globalObj
         }
     }
 
-    RELEASE_AND_RETURN(scope, isoDateFromFields(globalObject, format, year, month, day, monthCode, overflow));
+    RELEASE_AND_RETURN(scope, isoDateFromFields(globalObject, format, year, month, day, otherMonth, overflow));
 }
 
-ISO8601::PlainDate TemporalCalendar::isoDateFromFields(JSGlobalObject* globalObject, TemporalDateFormat format, double year, double month, double day, std::optional<StringView> monthCode, TemporalOverflow overflow)
+ISO8601::PlainDate TemporalCalendar::isoDateFromFields(JSGlobalObject* globalObject, TemporalDateFormat format, double year, double month, double day, std::optional<ParsedMonthCode> monthCode, TemporalOverflow overflow)
 {
 
     VM& vm = globalObject->vm();
@@ -321,7 +317,7 @@ ISO8601::PlainDate TemporalCalendar::isoDateFromFields(JSGlobalObject* globalObj
 
 // https://tc39.es/proposal-temporal/#sec-temporal-calendarmonthdayfromfields
 // https://tc39.es/proposal-temporal/#sec-temporal-calendarmonthdaytoisoreferencedate
-ISO8601::PlainDate TemporalCalendar::monthDayFromFields(JSGlobalObject* globalObject, std::optional<double> referenceYear, double month, double day, std::optional<StringView> monthCode, TemporalOverflow overflow)
+ISO8601::PlainDate TemporalCalendar::monthDayFromFields(JSGlobalObject* globalObject, std::optional<double> referenceYear, double month, double day, std::optional<ParsedMonthCode> monthCode, TemporalOverflow overflow)
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
