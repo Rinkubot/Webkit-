@@ -296,7 +296,7 @@ public:
         {
             ASSERT(pos < length);
             if (pos < length)
-                return input[pos];
+                return static_cast<char32_t>(input[pos]);
             return errorCodePoint;
         }
 
@@ -313,7 +313,7 @@ public:
                 return U16_GET_SUPPLEMENTARY(result, input[p + 1]);
             } else if (decodeSurrogatePairs && p > 0 && U16_IS_TRAIL(result) && U16_IS_LEAD(input[p - 1]))
                 return errorCodePoint;
-            return result;
+            return static_cast<char32_t>(result);
         }
 
         char32_t readCheckedDontAdvance(unsigned negativePositionOffest)
@@ -327,7 +327,7 @@ public:
                     return errorCodePoint;
                 return U16_GET_SUPPLEMENTARY(result, input[p + 1]);
             }
-            return result;
+            return static_cast<char32_t>(result);
         }
 
         // readForCharacterDump() is only for use by the DUMP_CURR_CHAR macro.
@@ -343,7 +343,7 @@ public:
                     return errorCodePoint;
                 return U16_GET_SUPPLEMENTARY(result, input[p + 1]);
             }
-            return result;
+            return static_cast<char32_t>(result);
         }
         
         char32_t tryReadBackward(unsigned negativePositionOffest)
@@ -357,7 +357,7 @@ public:
                 rewind(1);
                 return U16_GET_SUPPLEMENTARY(input[p - 1], result);
             }
-            return result;
+            return static_cast<char32_t>(result);
         }
 
         char32_t readSurrogatePairChecked(unsigned negativePositionOffset)
@@ -384,7 +384,7 @@ public:
                 if (U16_IS_TRAIL(result) && U16_IS_LEAD(input[from + 1]))
                     return errorCodePoint;
             }
-            return result;
+            return static_cast<char32_t>(result);
         }
 
         char32_t prev()

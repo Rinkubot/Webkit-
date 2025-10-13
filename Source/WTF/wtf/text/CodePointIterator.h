@@ -96,7 +96,7 @@ template<>
 ALWAYS_INLINE char32_t CodePointIterator<char16_t>::operator*() const
 {
     ASSERT(!atEnd());
-    char32_t c;
+    UChar32 c;
     U16_GET(m_data, 0, 0, m_data.size(), c);
     return c;
 }

@@ -287,8 +287,8 @@ public:
                 break;
             case CanonicalizeSet: {
                 char16_t ch;
-                for (auto* set = canonicalCharacterSetInfo(info->value, m_canonicalMode); (ch = *set); ++set)
-                    addSorted(ch);
+                for (auto* set = canonicalCharacterSetInfo(info->value, m_canonicalMode); (ch = static_cast<char16_t>(*set)); ++set)
+                    addSorted(static_cast<char32_t>(ch));
                 break;
             }
             case CanonicalizeRangeLo:

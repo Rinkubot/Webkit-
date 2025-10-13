@@ -117,7 +117,7 @@ JSC_DEFINE_HOST_FUNCTION(regExpConstructorEscape, (JSGlobalObject* globalObject,
     builder.reserveCapacity(string->length());
 
     for (unsigned i = 0; i < string->length() && !builder.hasOverflowed();) {
-        char32_t codePoint;
+        UChar32 codePoint;
         if (string->is8Bit())
             codePoint = string->span8()[i++];
         else {
@@ -130,7 +130,8 @@ JSC_DEFINE_HOST_FUNCTION(regExpConstructorEscape, (JSGlobalObject* globalObject,
             continue;
         }
 
-        if (StringView("^$\\.*+?()[]{}|/"_s).contains(codePoint)) {
+        // FIXME: This cast to char16_t is probably not correct.
+        if (StringView("^$\\.*+?()[]{}|/"_s).contains(static_cast<char16_t>(codePoint))) {
             builder.append('\\', codePoint);
             continue;
         }
@@ -155,7 +156,8 @@ JSC_DEFINE_HOST_FUNCTION(regExpConstructorEscape, (JSGlobalObject* globalObject,
             break;
         }
 
-        if (StringView(",-=<>#&!%:;@~'`\""_s).contains(codePoint) || isStrWhiteSpace(codePoint) || U16_IS_SURROGATE(codePoint)) {
+        // FIXME: This cast to char16_t is probably not correct.
+        if (StringView(",-=<>#&!%:;@~'`\""_s).contains(static_cast<char16_t>(codePoint)) || isStrWhiteSpace(codePoint) || U16_IS_SURROGATE(codePoint)) {
             if (isLatin1(codePoint))
                 builder.append('\\', 'x', pad('0', 2, toStringWithRadix(codePoint, 16)));
             else if (U_IS_BMP(codePoint))

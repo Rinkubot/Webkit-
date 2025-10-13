@@ -824,7 +824,7 @@ char32_t CSSTokenizer::consumeEscape()
 
     if (cc == kEndOfFileMarker)
         return replacementCharacter;
-    return cc;
+    return static_cast<char32_t>(cc);
 }
 
 bool CSSTokenizer::nextTwoCharsAreValidEscape()

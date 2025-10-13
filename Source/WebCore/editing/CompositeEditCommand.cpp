@@ -1016,7 +1016,8 @@ void CompositeEditCommand::prepareWhitespaceAtPositionForSplit(Position& positio
 
 void CompositeEditCommand::replaceCollapsibleWhitespaceWithNonBreakingSpaceIfNeeded(const VisiblePosition& visiblePosition)
 {
-    if (!deprecatedIsCollapsibleWhitespace(visiblePosition.characterAfter()))
+    // FIXME: This cast to char16_t is probably not correct.
+    if (!deprecatedIsCollapsibleWhitespace(static_cast<char16_t>(visiblePosition.characterAfter())))
         return;
     
     Position pos = visiblePosition.deepEquivalent().downstream();

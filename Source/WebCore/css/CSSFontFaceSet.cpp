@@ -388,9 +388,9 @@ static CodePointsMap codePointsFromString(StringView stringView)
     auto graphemeClusters = stringView.graphemeClusters();
     for (auto cluster : graphemeClusters) {
         ASSERT(cluster.length() > 0);
-        char32_t character = 0;
+        UChar32 character = 0;
         if (cluster.is8Bit())
-            character = cluster[0];
+            character = static_cast<char32_t>(cluster[0]);
         else {
             auto characters = cluster.span16();
             U16_GET(characters, 0, 0, characters.size(), character);

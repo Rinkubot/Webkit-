@@ -108,7 +108,7 @@ struct HBRun {
 static std::optional<HBRun> findNextRun(std::span<const char16_t> characters, unsigned offset)
 {
     SurrogatePairAwareTextIterator textIterator(characters.subspan(offset), offset, characters.size());
-    char32_t character;
+    UChar32 character;
     unsigned clusterLength = 0;
     if (!textIterator.consume(character, clusterLength))
         return std::nullopt;

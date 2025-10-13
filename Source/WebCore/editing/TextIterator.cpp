@@ -2077,7 +2077,7 @@ inline SearchBuffer::SearchBuffer(const String& target, FindOptions options)
     m_overlap = m_buffer.capacity() / 4;
 
     if (m_options.contains(FindOption::AtWordStarts) && targetLength) {
-        char32_t targetFirstCharacter;
+        UChar32 targetFirstCharacter;
         U16_GET(m_target, 0, 0u, targetLength, targetFirstCharacter);
         // Characters in the separator category never really occur at the beginning of a word,
         // so if the target begins with such a character, we just ignore the AtWordStart option.
@@ -2272,12 +2272,12 @@ inline bool SearchBuffer::isWordStartMatch(size_t start, size_t length) const
 
     int size = m_buffer.size();
     int offset = start;
-    char32_t firstCharacter;
+    UChar32 firstCharacter;
     auto buffer = m_buffer.span();
     U16_GET(buffer, 0, offset, size, firstCharacter);
 
     if (m_options.contains(FindOption::TreatMedialCapitalAsWordStart)) {
-        char32_t previousCharacter;
+        UChar32 previousCharacter;
         U16_PREV(buffer, 0, offset, previousCharacter);
 
         if (isSeparator(firstCharacter)) {
@@ -2292,7 +2292,7 @@ inline bool SearchBuffer::isWordStartMatch(size_t start, size_t length) const
             // is a word start ("Request" in "XMLHTTPRequest").
             offset = start;
             U16_FWD_1(buffer, offset, size);
-            char32_t nextCharacter = 0;
+            UChar32 nextCharacter = 0;
             if (offset < size)
                 U16_GET(buffer, 0, offset, size, nextCharacter);
             if (!isASCIIUpper(nextCharacter) && !isASCIIDigit(nextCharacter) && !isSeparator(nextCharacter))
