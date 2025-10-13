@@ -52,7 +52,7 @@ public:
     static std::tuple<std::optional<double>, std::optional<double>, std::optional<double>, std::optional<ParsedMonthCode>>
     toPartialDate(JSGlobalObject*, JSObject*);
 
-    static TemporalPlainDate* from(JSGlobalObject*, JSValue, std::variant<JSObject*, TemporalOverflow>);
+    static TemporalPlainDate* from(JSGlobalObject*, JSValue, Variant<JSObject*, TemporalOverflow>);
 
     TemporalCalendar* calendar() { return m_calendar.get(this); }
     ISO8601::PlainDate plainDate() const { return m_plainDate; }

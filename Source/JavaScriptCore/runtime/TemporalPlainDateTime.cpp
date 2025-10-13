@@ -130,7 +130,7 @@ TemporalPlainDateTime* TemporalPlainDateTime::from(JSGlobalObject* globalObject,
             return { };
         }
 
-        std::variant<JSObject*, TemporalOverflow> optionsOrOverflow = TemporalOverflow::Constrain;
+        Variant<JSObject*, TemporalOverflow> optionsOrOverflow = TemporalOverflow::Constrain;
         if (optionsValue)
             optionsOrOverflow = optionsValue.value();
         auto overflow = TemporalOverflow::Constrain;
