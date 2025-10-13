@@ -126,6 +126,8 @@ std::optional<JSC::JSValue> jsValueForArguments(JSC::JSGlobalObject* globalObjec
         return jsValueForDecodedMessage<MessageName::TestWithLegacyReceiver_TemplateTest>(globalObject, decoder);
     case MessageName::TestWithLegacyReceiver_SetVideoLayerID:
         return jsValueForDecodedMessage<MessageName::TestWithLegacyReceiver_SetVideoLayerID>(globalObject, decoder);
+    case MessageName::TestWithLegacyReceiver_OpaqueTypeSecurityAssertion:
+        return jsValueForDecodedMessage<MessageName::TestWithLegacyReceiver_OpaqueTypeSecurityAssertion>(globalObject, decoder);
 #if PLATFORM(MAC)
     case MessageName::TestWithLegacyReceiver_DidCreateWebProcessConnection:
         return jsValueForDecodedMessage<MessageName::TestWithLegacyReceiver_DidCreateWebProcessConnection>(globalObject, decoder);
@@ -198,6 +200,8 @@ std::optional<JSC::JSValue> jsValueForArguments(JSC::JSGlobalObject* globalObjec
         return jsValueForDecodedMessage<MessageName::TestWithoutAttributes_TemplateTest>(globalObject, decoder);
     case MessageName::TestWithoutAttributes_SetVideoLayerID:
         return jsValueForDecodedMessage<MessageName::TestWithoutAttributes_SetVideoLayerID>(globalObject, decoder);
+    case MessageName::TestWithoutAttributes_OpaqueTypeSecurityAssertion:
+        return jsValueForDecodedMessage<MessageName::TestWithoutAttributes_OpaqueTypeSecurityAssertion>(globalObject, decoder);
 #if PLATFORM(MAC)
     case MessageName::TestWithoutAttributes_DidCreateWebProcessConnection:
         return jsValueForDecodedMessage<MessageName::TestWithoutAttributes_DidCreateWebProcessConnection>(globalObject, decoder);
@@ -739,6 +743,10 @@ std::optional<Vector<ArgumentDescription>> messageArgumentDescriptions(MessageNa
         return Vector<ArgumentDescription> {
             { "videoLayerID"_s, "WebCore::PlatformLayerIdentifier"_s },
         };
+    case MessageName::TestWithLegacyReceiver_OpaqueTypeSecurityAssertion:
+        return Vector<ArgumentDescription> {
+            { "param"_s, "NotDispatchableFromWebContent"_s },
+        };
 #if PLATFORM(MAC)
     case MessageName::TestWithLegacyReceiver_DidCreateWebProcessConnection:
         return Vector<ArgumentDescription> {
@@ -867,6 +875,10 @@ std::optional<Vector<ArgumentDescription>> messageArgumentDescriptions(MessageNa
     case MessageName::TestWithoutAttributes_SetVideoLayerID:
         return Vector<ArgumentDescription> {
             { "videoLayerID"_s, "WebCore::PlatformLayerIdentifier"_s },
+        };
+    case MessageName::TestWithoutAttributes_OpaqueTypeSecurityAssertion:
+        return Vector<ArgumentDescription> {
+            { "param"_s, "NotDispatchableFromWebContent"_s },
         };
 #if PLATFORM(MAC)
     case MessageName::TestWithoutAttributes_DidCreateWebProcessConnection:

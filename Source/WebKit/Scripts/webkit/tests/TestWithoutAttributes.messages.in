@@ -67,6 +67,8 @@ messages -> TestWithoutAttributes {
 
     SetVideoLayerID(WebCore::PlatformLayerIdentifier videoLayerID)
 
+    OpaqueTypeSecurityAssertion(NotDispatchableFromWebContent param)
+
 #if PLATFORM(MAC)
     DidCreateWebProcessConnection(MachSendRight connectionIdentifier, OptionSet<WebKit::SelectionFlags> flags)
 #endif

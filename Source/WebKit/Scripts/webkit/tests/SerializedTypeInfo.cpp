@@ -65,6 +65,7 @@
 #include <WebCore/InheritsFrom.h>
 #include <WebCore/MoveOnlyBaseClass.h>
 #include <WebCore/MoveOnlyDerivedClass.h>
+#include <WebCore/OpaqueTypeObject.h>
 #if USE(APPKIT)
 #include <WebCore/ScrollbarTrackCornerSystemImageMac.h>
 #endif
@@ -558,6 +559,12 @@ Vector<SerializedTypeInfo> allSerializedTypes()
             {
                 "bool"_s,
                 "left()"_s
+            },
+        } },
+        { "WebCore::OpaqueTypeObject"_s, {
+            {
+                "NotDispatchableFromWebContent"_s,
+                "member"_s
             },
         } },
 #if USE(PASSKIT)

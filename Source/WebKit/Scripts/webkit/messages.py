@@ -25,6 +25,7 @@ import itertools
 import re
 import sys
 
+from webkit.opaque_types import opaque_transports
 from webkit import parser
 from webkit.model import BUILTIN_ATTRIBUTE, SYNCHRONOUS_ATTRIBUTE, ALLOWEDWHENWAITINGFORSYNCREPLY_ATTRIBUTE, ALLOWEDWHENWAITINGFORSYNCREPLYDURINGUNBOUNDEDIPC_ATTRIBUTE, MAINTHREADCALLBACK_ATTRIBUTE, STREAM_ATTRIBUTE, CALL_WITH_REPLY_ID_ATTRIBUTE, MessageReceiver, Message
 
@@ -302,6 +303,8 @@ def message_to_struct_declaration(receiver, message):
     result.append('    {\n')
     for i in range(len(message.parameters)):
         parameter = message.parameters[i]
+        if not opaque_transports.webcontent_dispatchable(receiver.name, message.name, parameter.name, parameter.type):
+            result.append('        RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(!isInWebProcess());\n')
         result.append('        ')
         if requires_suppress_forward_decl[i]:
             result.append('SUPPRESS_FORWARD_DECL_ARG ')
