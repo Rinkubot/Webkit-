@@ -49,8 +49,8 @@ public:
     DECLARE_INFO;
 
     static ISO8601::PlainDate toPlainDate(JSGlobalObject*, const ISO8601::Duration&);
-    static std::tuple<std::optional<double>, std::optional<double>, std::optional<double>, std::optional<ParsedMonthCode>>
-    toPartialDate(JSGlobalObject*, JSObject*);
+    static std::tuple<int32_t, unsigned, unsigned, std::optional<ParsedMonthCode>, TemporalOverflow, TemporalAnyProperties>
+    mergeDateFields(JSGlobalObject*, JSObject*, JSValue, int32_t, unsigned, unsigned);
 
     static TemporalPlainDate* from(JSGlobalObject*, JSValue, Variant<JSObject*, TemporalOverflow>);
 

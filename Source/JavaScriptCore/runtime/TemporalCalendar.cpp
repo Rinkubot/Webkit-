@@ -149,7 +149,7 @@ JSObject* TemporalCalendar::from(JSGlobalObject* globalObject, JSValue calendarL
 }
 
 // https://tc39.es/proposal-temporal/#sec-temporal-calendarresolvefields
-static void calendarResolveFields(JSGlobalObject* globalObject, std::optional<double> year, double month, std::optional<ParsedMonthCode> monthCode, TemporalDateFormat format)
+/* static */ void TemporalCalendar::calendarResolveFields(JSGlobalObject* globalObject, std::optional<int32_t> year, unsigned month, std::optional<ParsedMonthCode> monthCode, TemporalDateFormat format)
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -282,10 +282,35 @@ ISO8601::PlainDate TemporalCalendar::isoDateFromFields(JSGlobalObject* globalObj
         }
     }
 
-    RELEASE_AND_RETURN(scope, isoDateFromFields(globalObject, format, year, month, day, otherMonth, overflow));
+    // Duplicate code from TemporalPlainDate::toPlainDate so we can convert from
+    // double to int32_t / unsigned here
+    if (!ISO8601::isYearWithinLimits(year)) {
+        throwRangeError(globalObject, scope, "year is out of range"_s);
+        return { };
+    }
+
+    uint8_t daysInMonth = ISO8601::daysInMonth(year, month);
+    if (overflow == TemporalOverflow::Constrain) {
+        month = std::min<unsigned>(month, 12);
+        day = std::min<unsigned>(day, daysInMonth);
+    }
+
+    if (!(month >= 1 && month <= 12)) {
+        throwRangeError(globalObject, scope, "month is out of range"_s);
+        return { };
+    }
+
+    if (!(day >= 1 && day <= daysInMonth)) {
+        throwRangeError(globalObject, scope, "day is out of range"_s);
+        return { };
+    }
+
+    RELEASE_AND_RETURN(scope, isoDateFromFields(globalObject, format,
+        static_cast<int32_t>(year), static_cast<unsigned>(month), static_cast<unsigned>(day),
+        otherMonth, overflow));
 }
 
-ISO8601::PlainDate TemporalCalendar::isoDateFromFields(JSGlobalObject* globalObject, TemporalDateFormat format, double year, double month, double day, std::optional<ParsedMonthCode> monthCode, TemporalOverflow overflow)
+ISO8601::PlainDate TemporalCalendar::isoDateFromFields(JSGlobalObject* globalObject, TemporalDateFormat format, int32_t year, unsigned month, unsigned day, std::optional<ParsedMonthCode> monthCode, TemporalOverflow overflow)
 {
 
     VM& vm = globalObject->vm();
@@ -294,30 +319,27 @@ ISO8601::PlainDate TemporalCalendar::isoDateFromFields(JSGlobalObject* globalObj
     calendarResolveFields(globalObject, year, month, monthCode, format);
     RETURN_IF_EXCEPTION(scope, { });
 
-    ASSERT(isInteger(year));
-    ASSERT(isInteger(month) && month > 0);
-    ASSERT(isInteger(day) && day > 0);
+    ASSERT(month > 0);
+    ASSERT(day > 0);
 
     if (overflow == TemporalOverflow::Constrain) {
         month = std::min<unsigned>(month, 12);
         day = std::min<unsigned>(day, ISO8601::daysInMonth(year, month));
     }
 
-    auto plainDate = TemporalPlainDate::toPlainDate(globalObject, ISO8601::Duration(year, month, 0, day, 0, 0, 0, 0, 0, 0));
-    RETURN_IF_EXCEPTION(scope, { });
-
+    auto plainDate = ISO8601::PlainDate(year, month, day);
     bool valid = ISO8601::isDateTimeWithinLimits(plainDate.year(), plainDate.month(), plainDate.day(), 12, 0, 0, 0, 0, 0);
     if (!valid) {
         throwRangeError(globalObject, scope, "date time is out of range of ECMAScript representation"_s);
         return { };
     }
 
+
     return plainDate;
 }
 
 // https://tc39.es/proposal-temporal/#sec-temporal-calendarmonthdayfromfields
-// https://tc39.es/proposal-temporal/#sec-temporal-calendarmonthdaytoisoreferencedate
-ISO8601::PlainDate TemporalCalendar::monthDayFromFields(JSGlobalObject* globalObject, std::optional<double> referenceYear, double month, double day, std::optional<ParsedMonthCode> monthCode, TemporalOverflow overflow)
+ISO8601::PlainDate TemporalCalendar::monthDayFromFields(JSGlobalObject* globalObject, std::optional<int32_t> referenceYear, unsigned month, unsigned day, std::optional<ParsedMonthCode> monthCode, TemporalOverflow overflow)
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);

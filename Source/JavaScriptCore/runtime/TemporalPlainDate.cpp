@@ -203,11 +203,19 @@ TemporalPlainDate* TemporalPlainDate::from(JSGlobalObject* globalObject, JSValue
     return { };
 }
 
-std::tuple<std::optional<double>, std::optional<double>, std::optional<double>, std::optional<ParsedMonthCode>>
-TemporalPlainDate::toPartialDate(JSGlobalObject* globalObject, JSObject* temporalDateLike)
+// This operation is not in the spec, but does the same work as a combination of
+// PrepareCalendarFields and CalendarMergeFields:
+// https://tc39.es/proposal-temporal/#sec-temporal-preparecalendarfields
+// https://tc39.es/proposal-temporal/#sec-temporal-calendarmergefields
+// Needs to take a default year, month and day so that validity can be checked.
+std::tuple<int32_t, unsigned, unsigned, std::optional<ParsedMonthCode>, TemporalOverflow, TemporalAnyProperties>
+TemporalPlainDate::mergeDateFields(JSGlobalObject* globalObject, JSObject* temporalDateLike, JSValue optionsValue,
+    int32_t defaultYear, unsigned defaultMonth, unsigned defaultDay)
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
+
+    TemporalAnyProperties any = TemporalAnyProperties::None;
 
     std::optional<double> day;
     JSValue dayProperty = temporalDateLike->get(globalObject, vm.propertyNames->day);
@@ -220,6 +228,8 @@ TemporalPlainDate::toPartialDate(JSGlobalObject* globalObject, JSObject* tempora
             throwRangeError(globalObject, scope, "day property must be positive and finite"_s);
             return { };
         }
+
+        any = TemporalAnyProperties::Some;
     }
 
     std::optional<double> month;
@@ -233,6 +243,7 @@ TemporalPlainDate::toPartialDate(JSGlobalObject* globalObject, JSObject* tempora
             throwRangeError(globalObject, scope, "month property must be positive and finite"_s);
             return { };
         }
+        any = TemporalAnyProperties::Some;
     }
 
     JSValue monthCodeProperty = temporalDateLike->get(globalObject, vm.propertyNames->monthCode);
@@ -245,6 +256,7 @@ TemporalPlainDate::toPartialDate(JSGlobalObject* globalObject, JSObject* tempora
 
         otherMonth = ISO8601::parseMonthCode(monthCodeString);
         monthCodePresent = true;
+        any = TemporalAnyProperties::Some;
     }
 
     std::optional<double> year;
@@ -258,6 +270,7 @@ TemporalPlainDate::toPartialDate(JSGlobalObject* globalObject, JSObject* tempora
             throwRangeError(globalObject, scope, "year property must be finite"_s);
             return { };
         }
+        any = TemporalAnyProperties::Some;
     }
 
     if (monthCodePresent) {
@@ -273,7 +286,44 @@ TemporalPlainDate::toPartialDate(JSGlobalObject* globalObject, JSObject* tempora
         }
     }
 
-    return { year, month, day, otherMonth };
+    TemporalOverflow overflow = toTemporalOverflow(globalObject, optionsValue);
+
+    RETURN_IF_EXCEPTION(scope, { });
+
+    // Duplicate code from TemporalPlainDate::toPlainDate so we can convert from
+    // double to int32_t / unsigned here
+    if (year && !ISO8601::isYearWithinLimits(*year)) {
+        throwRangeError(globalObject, scope, "year is out of range"_s);
+        return { };
+    }
+
+    int32_t yearToUse = defaultYear;
+    if (year)
+        yearToUse = static_cast<int32_t>(*year);
+    unsigned monthToUse = defaultMonth;
+    if (month) {
+        if (overflow == TemporalOverflow::Constrain)
+            monthToUse = std::min<unsigned>(*month, 12);
+        else {
+            if (!(month >= 1 && month <= 12)) {
+                throwRangeError(globalObject, scope, "month is out of range"_s);
+                return { };
+            }
+            monthToUse = *month;
+        }
+    }
+    uint8_t daysInMonth = ISO8601::daysInMonth(yearToUse, monthToUse);
+
+    unsigned dayToUse = day.value_or(defaultDay);
+
+    if (overflow == TemporalOverflow::Constrain)
+        dayToUse = std::min<unsigned>(dayToUse, daysInMonth);
+    else if (!(dayToUse >= 1 && dayToUse <= daysInMonth)) {
+        throwRangeError(globalObject, scope, "day is out of range"_s);
+        return { };
+    }
+
+    return { yearToUse, monthToUse, dayToUse, otherMonth, overflow, any };
 }
 
 ISO8601::PlainDate TemporalPlainDate::with(JSGlobalObject* globalObject, JSObject* temporalDateLike, JSValue optionsValue)
@@ -289,20 +339,15 @@ ISO8601::PlainDate TemporalPlainDate::with(JSGlobalObject* globalObject, JSObjec
         return { };
     }
 
-    auto [optionalYear, optionalMonth, optionalDay, optionalMonthCode] = toPartialDate(globalObject, temporalDateLike);
+    auto [y, m, d, optionalMonthCode, overflow, any] = mergeDateFields(globalObject, temporalDateLike, optionsValue, year(), month(), day());
     RETURN_IF_EXCEPTION(scope, { });
-    if (!optionalYear && !optionalMonth && !optionalDay && !optionalMonthCode) {
+    if (any == TemporalAnyProperties::None) {
         throwTypeError(globalObject, scope, "Object must contain at least one Temporal date property"_s);
         return { };
     }
 
-    TemporalOverflow overflow = toTemporalOverflow(globalObject, optionsValue);
-    RETURN_IF_EXCEPTION(scope, { });
-
-    double y = optionalYear.value_or(year());
-    double m = optionalMonth.value_or(month());
-    double d = optionalDay.value_or(day());
-    RELEASE_AND_RETURN(scope, TemporalCalendar::isoDateFromFields(globalObject, TemporalDateFormat::Date, y, m, d, optionalMonthCode, overflow));
+    RELEASE_AND_RETURN(scope, TemporalCalendar::isoDateFromFields(globalObject, TemporalDateFormat::Date,
+        y, m, d, optionalMonthCode, overflow));
 }
 
 // https://tc39.es/proposal-temporal/#sec-getutcepochnanoseconds

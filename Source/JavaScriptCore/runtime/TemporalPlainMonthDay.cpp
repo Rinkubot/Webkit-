@@ -133,24 +133,16 @@ ISO8601::PlainDate TemporalPlainMonthDay::with(JSGlobalObject* globalObject, JSO
         return { };
     }
 
-    auto [optionalYear, optionalMonth, optionalDay, optionalMonthCode] =
-        TemporalPlainDate::toPartialDate(globalObject, temporalMonthDayLike);
+    auto [y, m, d, optionalMonthCode, overflow, any] =
+        TemporalPlainDate::mergeDateFields(globalObject, temporalMonthDayLike, optionsValue,
+            1972, month(), day());
     RETURN_IF_EXCEPTION(scope, { });
-    if (!optionalYear && !optionalMonth && !optionalDay && !optionalMonthCode) {
+    if (any == TemporalAnyProperties::None) {
         throwTypeError(globalObject, scope, "Object must contain at least one Temporal date property"_s);
         return { };
     }
 
-    JSObject* options = intlGetOptionsObject(globalObject, optionsValue);
-    RETURN_IF_EXCEPTION(scope, { });
-
-    TemporalOverflow overflow = toTemporalOverflow(globalObject, options);
-    RETURN_IF_EXCEPTION(scope, { });
-
-    double m = optionalMonth.value_or(month());
-    double d = optionalDay.value_or(day());
-    RELEASE_AND_RETURN(scope, TemporalCalendar::monthDayFromFields(globalObject,
-        std::nullopt, m, d, optionalMonthCode, overflow));
+    RELEASE_AND_RETURN(scope, TemporalCalendar::monthDayFromFields(globalObject, y, m, d, optionalMonthCode, overflow));
 }
 
 String TemporalPlainMonthDay::monthCode() const

@@ -240,4 +240,9 @@ enum class TemporalDateFormat : uint8_t {
     MonthDay
 };
 
+enum class TemporalAnyProperties : bool {
+    None,
+    Some,
+};
+
 } // namespace JSC

@@ -278,22 +278,13 @@ TemporalPlainDateTime* TemporalPlainDateTime::with(JSGlobalObject* globalObject,
         return { };
     }
 
-    auto [optionalYear, optionalMonth, optionalDay, optionalMonthCode] = TemporalPlainDate::toPartialDate(globalObject, temporalDateTimeLike);
+    auto [y, m, d, optionalMonthCode, overflow, any] = TemporalPlainDate::mergeDateFields(globalObject, temporalDateTimeLike, optionsValue, year(), month(), day());
     RETURN_IF_EXCEPTION(scope, { });
 
-    JSObject* options = intlGetOptionsObject(globalObject, optionsValue);
-    RETURN_IF_EXCEPTION(scope, { });
-
-    TemporalOverflow overflow = toTemporalOverflow(globalObject, options);
-    RETURN_IF_EXCEPTION(scope, { });
-
-    bool requiresTimeProperty = !optionalYear && !optionalMonth && !optionalDay;
+    bool requiresTimeProperty = any == TemporalAnyProperties::None;
     auto [optionalHour, optionalMinute, optionalSecond, optionalMillisecond, optionalMicrosecond, optionalNanosecond] = TemporalPlainTime::toPartialTime(globalObject, temporalDateTimeLike, !requiresTimeProperty);
     RETURN_IF_EXCEPTION(scope, { });
 
-    double y = optionalYear.value_or(year());
-    double m = optionalMonth.value_or(month());
-    double d = optionalDay.value_or(day());
     auto plainDate = TemporalCalendar::isoDateFromFields(globalObject, TemporalDateFormat::Date, y, m, d, optionalMonthCode, overflow);
     RETURN_IF_EXCEPTION(scope, { });
 
