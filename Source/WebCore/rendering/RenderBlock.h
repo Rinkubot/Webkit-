@@ -91,6 +91,12 @@ public:
     static bool hasPercentHeightContainerMap();
     static void clearPercentHeightDescendantsFrom(RenderBox&);
 
+    LayoutUnit cachedChildIntrinsicContentLogicalHeight(const RenderBox& child) const;
+    void setCachedChildIntrinsicContentLogicalHeight(const RenderBox& child, LayoutUnit);
+    void clearCachedChildIntrinsicContentLogicalHeight(const RenderBox& child);
+    bool hasCachedChildIntrinsicContentLogicalHeight(const RenderBox& child) const;
+    void removePercentLogicalHeightChildrenFromIntrinsicLogicalHeightCache();
+
     bool isContainingBlockAncestorFor(RenderObject&) const;
 
     void setHasMarginBeforeQuirk(bool b) { setRenderBlockHasMarginBeforeQuirk(b); }

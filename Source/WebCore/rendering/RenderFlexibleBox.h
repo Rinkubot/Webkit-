@@ -50,6 +50,8 @@ public:
 
     using Direction = FlowDirection;
 
+    enum class Damage : uint8_t { NoLongerStretching = 1 << 0 };
+
     ASCIILiteral renderName() const override;
 
     bool canDropAnonymousBlockChild() const final { return false; }
@@ -98,6 +100,9 @@ public:
     bool isComputingFlexBaseSizes() const { return m_isComputingFlexBaseSizes; }
 
     static std::optional<TextDirection> leftRightAxisDirectionFromStyle(const RenderStyle&);
+
+    void clearNeedsLayout();
+    void setNoLongerStretching();
 
     bool hasModernLayout() const { return m_hasFlexFormattingContextLayout && *m_hasFlexFormattingContextLayout; }
 
@@ -288,10 +293,6 @@ private:
     // This is used to cache the preferred size for orthogonal flow children so we
     // don't have to relayout to get it
     HashMap<SingleThreadWeakRef<const RenderBox>, LayoutUnit> m_intrinsicSizeAlongMainAxis;
-    
-    // This is used to cache the intrinsic size on the cross axis to avoid
-    // relayouts when stretching.
-    HashMap<SingleThreadWeakRef<const RenderBox>, LayoutUnit> m_intrinsicContentLogicalHeights;
 
     // This set is used to keep track of which children we laid out in this
     // current layout iteration. We need it because the ones in this set may
@@ -325,6 +326,8 @@ private:
     bool m_shouldResetFlexItemLogicalHeightBeforeLayout { false };
     bool m_isComputingFlexBaseSizes { false };
     std::optional<bool> m_hasFlexFormattingContextLayout;
+
+    OptionSet<Damage> m_flexLayoutDamage;
 };
 
 } // namespace WebCore
