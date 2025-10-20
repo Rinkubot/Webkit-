@@ -120,7 +120,6 @@ private:
     void setSourceBufferWithSelectedVideo(SourceBufferPrivateAVFObjC*);
 
     void bufferedChanged(const PlatformTimeRanges&) final;
-    void trackBufferedChanged(SourceBufferPrivate&, Vector<PlatformTimeRanges>&&) final;
 
     ThreadSafeWeakPtr<MediaPlayerPrivateMediaSourceAVFObjC> m_player;
     SourceBufferPrivateAVFObjC* m_sourceBufferWithSelectedVideo { nullptr };
@@ -130,7 +129,6 @@ private:
     uint64_t m_nextSourceBufferID { 0 };
 #endif
 
-    HashMap<SourceBufferPrivate*, Vector<PlatformTimeRanges>> m_bufferedRanges;
     ProcessIdentity m_resourceOwner;
 };
 

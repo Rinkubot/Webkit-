@@ -67,7 +67,7 @@ MediaSourcePrivate::AddStatus MockMediaSourcePrivate::addSourceBuffer(const Cont
         return AddStatus::NotSupported;
 
     m_sourceBuffers.append(MockSourceBufferPrivate::create(*this));
-    outPrivate = m_sourceBuffers.last();
+    outPrivate = m_sourceBuffers.last().copyRef();
     outPrivate->setMediaSourceDuration(duration());
 
     return AddStatus::Ok;
