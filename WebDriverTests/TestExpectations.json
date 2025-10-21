@@ -3235,7 +3235,14 @@
         "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288060"}}
     },
     "imported/w3c/webdriver/tests/bidi/script/evaluate/evaluate.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288060"}}
+        "subtests": {
+            "test_different_target_realm": {
+                "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288060"}}
+            },
+            "test_target_realm": {
+                "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288060"}}
+            }
+        }
     },
     "imported/w3c/webdriver/tests/bidi/script/evaluate/exception_details_await_promise.py": {
         "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288060"}}
@@ -3244,12 +3251,6 @@
         "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288060"}}
     },
     "imported/w3c/webdriver/tests/bidi/script/evaluate/internal_id.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288060"}}
-    },
-    "imported/w3c/webdriver/tests/bidi/script/evaluate/invalid.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288060"}}
-    },
-    "imported/w3c/webdriver/tests/bidi/script/evaluate/primitive_values.py": {
         "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288060"}}
     },
     "imported/w3c/webdriver/tests/bidi/script/evaluate/remote_values.py": {
@@ -3262,12 +3263,6 @@
         "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288060"}}
     },
     "imported/w3c/webdriver/tests/bidi/script/evaluate/sandbox.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288060"}}
-    },
-    "imported/w3c/webdriver/tests/bidi/script/evaluate/strict_mode.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288060"}}
-    },
-    "imported/w3c/webdriver/tests/bidi/script/evaluate/target.py": {
         "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288060"}}
     },
     "imported/w3c/webdriver/tests/bidi/script/evaluate/user_activation.py": {
