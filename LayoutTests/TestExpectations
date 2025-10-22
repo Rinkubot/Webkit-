@@ -6166,6 +6166,7 @@ fullscreen/fullscreen-enter-bottom-padding-animation.html [ Skip ]
 
 # Fullscreen based keyboard lock api test, by default it is off, so the test should be timed out
 fullscreen/full-screen-keyboard-lock-option.html [ Timeout ]
+fullscreen/full-screen-keyboard-lock-hardware-keyboard-detachment.html [ Timeout ]
 
 # Extra logging needed to be silenced:
 http/tests/loading/oauth.html [ DumpJSConsoleLogInStdErr ]

@@ -1629,6 +1629,9 @@ public:
     bool isModelElementIntersectingViewport(HTMLModelElement&);
 #endif
 
+    void setHardwareKeyboardAttached(Document&, bool);
+    void fireHardwareKeyboardAttachmentChanged(Document&, bool);
+
 private:
     explicit Internals(Document&);
 

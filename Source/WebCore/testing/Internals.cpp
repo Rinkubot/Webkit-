@@ -169,6 +169,7 @@
 #include "MemoryInfo.h"
 #include "MessagePort.h"
 #include "MockAudioDestinationCocoa.h"
+#include "MockChromeClient.h"
 #include "MockLibWebRTCPeerConnection.h"
 #include "MockPageOverlay.h"
 #include "MockPageOverlayClient.h"
@@ -282,6 +283,7 @@
 #include <wtf/NativePromise.h>
 #include <wtf/ProcessID.h>
 #include <wtf/RunLoop.h>
+#include <wtf/TypeCasts.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/URLHelpers.h>
 #include <wtf/WeakPtr.h>
@@ -8070,5 +8072,27 @@ bool Internals::isModelElementIntersectingViewport(HTMLModelElement& element)
     return element.isIntersectingViewport();
 }
 #endif
+
+void Internals::setHardwareKeyboardAttached(Document& document, bool attached)
+{
+#if PLATFORM(MAC) && defined(NDEBUG)
+    if (auto* client = &uncheckedDowncast<MockChromeClient>(document.frame()->page()->chrome().client()))
+        client->setAttached(attached);
+#else
+    UNUSED_PARAM(document);
+    UNUSED_PARAM(attached);
+#endif
+}
+
+void Internals::fireHardwareKeyboardAttachmentChanged(Document& document, bool attached)
+{
+#if PLATFORM(MAC) && defined(NDEBUG)
+    if (auto* client = &uncheckedDowncast<MockChromeClient>(document.frame()->page()->chrome().client()))
+        client->fireAttachmentChanged(attached);
+#else
+    UNUSED_PARAM(document);
+    UNUSED_PARAM(attached);
+#endif
+}
 
 } // namespace WebCore

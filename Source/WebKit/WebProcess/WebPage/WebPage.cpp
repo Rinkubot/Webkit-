@@ -1044,7 +1044,7 @@ WebPage::WebPage(PageIdentifier pageID, WebPageCreationParameters&& parameters)
     page->setUserInterfaceLayoutDirection(m_userInterfaceLayoutDirection);
 #if PLATFORM(IOS_FAMILY)
     // Set hardware keyboard attached status
-    page->setHardwareKeyboardAttached(m_keyboardIsAttached);
+    chromeClient().didUpdateHardwareKeyboardAttachment(m_keyboardIsAttached);
     page->setTextAutosizingWidth(parameters.textAutosizingWidth);
     setOverrideViewportArguments(parameters.overrideViewportArguments);
 #endif
@@ -10253,6 +10253,18 @@ bool WebPage::hasAccessoryMousePointingDevice() const
     return true;
 }
 #endif
+
+WebChromeClient& WebPage::chromeClient()
+{
+    ASSERT(m_page);
+    return static_cast<WebChromeClient&>(m_page->chrome().client());
+}
+
+const WebChromeClient& WebPage::chromeClient() const
+{
+    ASSERT(m_page);
+    return static_cast<const WebChromeClient&>(m_page->chrome().client());
+}
 
 } // namespace WebKit
 

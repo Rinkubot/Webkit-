@@ -775,6 +775,16 @@ public:
 
     virtual bool usePluginRendererScrollableArea(LocalFrame&) const { return true; }
 
+#if PLATFORM(IOS_FAMILY)
+    virtual bool isHardwareKeyboardAttached() const { return false; }
+#else
+    virtual bool isHardwareKeyboardAttached() const { return true; }
+#endif
+    using HardwareKeyboardAttachmentCallback = Function<void(bool)>;
+    virtual void startHardwareKeyboardAttachmentNotifications(HardwareKeyboardAttachmentCallback&&) { }
+    virtual void stopHardwareKeyboardAttachmentNotifications() { }
+    virtual bool isMockChromeClient() const { return false; }
+
     WEBCORE_EXPORT virtual ~ChromeClient();
 
 protected:
