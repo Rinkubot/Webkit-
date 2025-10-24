@@ -6955,4 +6955,101 @@ TEST(SiteIsolation, AccessibilityTokenAfterPageNavigation)
 }
 #endif // PLATFORM(MAC)
 
+TEST(SiteIsolation, MainPageModifiesChildIframeDOM)
+{
+    HTTPServer server({
+        { "/example"_s, { "<iframe id='iframe1' src='https://webkit.org/webkit'></iframe>"_s } },
+        { "/webkit"_s, { "<script>"
+                             "alert('loaded iframe1');"
+                         "</script>"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server);
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
+    WTFLogAlways("[atar] Loaded main page");
+
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "loaded iframe1");
+    WTFLogAlways("[atar] loaded webkit.org/webkit");
+
+    // checkFrameTreesInProcesses(webView.get(), {
+    //     { "https://example.com"_s,
+    //         { { RemoteFrame } }
+    //     },
+    //     { RemoteFrame,
+    //         { { "https://webkit.org"_s } }
+    //     },
+    // });
+
+    [webView evaluateJavaScript:
+        @"let iframe1 = document.getElementById('iframe1');"
+        "iframe1.onload = () => { alert('loaded about:blank'); };"
+        "iframe1.src = 'about:blank';"
+    completionHandler:nil];
+
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "loaded about:blank");
+    WTFLogAlways("[atar] loaded about:blank");
+
+    auto mainFrame = [webView mainFrame];
+    auto childFrame = mainFrame.childFrames.firstObject;
+    pid_t mainFramePid = mainFrame.info._processIdentifier;
+    pid_t childFramePid = childFrame.info._processIdentifier;
+    EXPECT_NE(mainFramePid, 0);
+    EXPECT_NE(childFramePid, 0);
+    EXPECT_EQ(mainFramePid, childFramePid);
+    EXPECT_WK_STREQ(mainFrame.info.securityOrigin.host, "example.com");
+    EXPECT_WK_STREQ(childFrame.info.securityOrigin.host, "example.com");
+
+    WTFLogAlways("[atar] Checking frame tree");
+
+    // TODO: run checkFrameTreesInProcesses before and after the main page
+    // navigates the iframe
+    checkFrameTreesInProcesses(webView.get(), {
+        { "https://example.com"_s,
+            { { "https://example.com"_s } }
+        },
+    });
+}
+
+TEST(SiteIsolation, ChildIframeModifiesGrandchildIframeDOM)
+{
+    auto childIframeHTML = "<script>"
+    "function loadedAboutBlank() {"
+    "    let grandchild = document.getElementById('grandchild');"
+    "    grandchild.contentWindow.document.body.appendChild(grandchild.contentWindow.document.createTextNode('Hello from your parent'))"
+    "}"
+    "function loadedExampleOrg() {"
+    "    let grandchild = document.getElementById('grandchild');"
+    "    grandchild.onload = loadedAboutBlank;"
+    "    grandchild.src = 'about:blank';"
+    "}"
+    "</script>"
+    "<iframe id='grandchild' width='1000px' height='1000px' onload='loadedExampleOrg()' src='https://example.org' style='border:5px solid blue;'></iframe>"_s;
+
+
+    HTTPServer server({
+        { "/main"_s, { "<iframe src='https://example.com/child_iframe' style='border:5px solid red; width:50%; height:50%;'></iframe>"_s } },
+        { "/child_iframe"_s, { childIframeHTML } },
+    }, HTTPServer::Protocol::HttpsProxy);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server);
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/main"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "done");
+
+    auto mainFrame = [webView mainFrame];
+    auto childFrame = mainFrame.childFrames.firstObject;
+    auto grandChildFrame = childFrame.childFrames.firstObject;
+    pid_t childFramePid = childFrame.info._processIdentifier;
+    pid_t grandChildFramePid = grandChildFrame.info._processIdentifier;
+    EXPECT_NE(childFramePid, 0);
+    EXPECT_NE(grandChildFramePid, 0);
+    EXPECT_EQ(childFramePid, grandChildFramePid);
+    EXPECT_WK_STREQ(childFrame.info.securityOrigin.host, "example.com");
+    EXPECT_WK_STREQ(grandChildFrame.info.securityOrigin.host, "example.com");
+
+    checkFrameTreesInProcesses(webView.get(), {
+        { "https://example.com"_s,
+            { { "https://example.com"_s }, { { "https://example.com"_s } } }
+        },
+    });
+}
+
 }

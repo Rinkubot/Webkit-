@@ -474,6 +474,12 @@ void WebFrame::createProvisionalFrame(ProvisionalFrameCreationParameters&& param
         updateLocalFrameSize(localFrame, *parameters.initialSize);
 }
 
+void WebFrame::createProvisionalFrameAndCommit(ProvisionalFrameCreationParameters&& parameters)
+{
+    createProvisionalFrame(WTFMove(parameters));
+    commitProvisionalFrame();
+}
+
 void WebFrame::destroyProvisionalFrame()
 {
     if (RefPtr frame = std::exchange(m_provisionalFrame, nullptr)) {
