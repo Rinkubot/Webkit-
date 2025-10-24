@@ -615,6 +615,22 @@ bool ImageDecoderCG::fetchFrameMetaDataAtIndex(size_t index, SubsamplingLevel su
     return true;
 }
 
+PlatformPixelBufferPtr ImageDecoderCG::frameHDRGainMapAtIndex(size_t index, const DecodingOptions& decodingOptions)
+{
+    if (decodingOptions.shouldDecodeToHDR() == ShouldDecodeToHDR::No)
+        return nullptr;
+
+    RetainPtr auxiliaryOptions = adoptCF(CFDictionaryCreateMutable(nullptr, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks));
+    CFDictionarySetValue(auxiliaryOptions.get(), kCGImageAuxiliaryDataRepresentation, kCGImageAuxiliaryDataRepresentationPixelBuffer);
+    CFDictionarySetValue(auxiliaryOptions.get(), kCGImageAuxiliaryDataIncludeMeteorPlusMetadata, kCFBooleanTrue);
+
+    RetainPtr auxiliaryInfo = adoptCF(CGImageSourceCopyAuxiliaryDataInfoAtIndexWithOptions(m_nativeDecoder.get(), index, kCGImageAuxiliaryDataTypeISOGainMap, auxiliaryOptions.get()));
+    if (!auxiliaryInfo)
+        return nullptr;
+
+    return static_cast<CVPixelBufferRef>(const_cast<void*>(CFDictionaryGetValue(auxiliaryInfo.get(), kCGImageAuxiliaryDataInfoPixelBuffer)));
+}
+
 PlatformImagePtr ImageDecoderCG::createFrameImageAtIndex(size_t index, SubsamplingLevel subsamplingLevel, const DecodingOptions& decodingOptions)
 {
     LOG(Images, "ImageDecoder %p createFrameImageAtIndex %lu", this, index);

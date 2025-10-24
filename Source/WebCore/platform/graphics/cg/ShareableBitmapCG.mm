@@ -49,6 +49,7 @@ ShareableBitmapConfiguration::ShareableBitmapConfiguration(NativeImage& image)
     , m_bytesPerPixel(CGImageGetBitsPerPixel(image.platformImage().get()) / 8)
     , m_bytesPerRow(CGImageGetBytesPerRow(image.platformImage().get()))
     , m_bitmapInfo(CGImageGetBitmapInfo(image.platformImage().get()))
+    , m_sharedHDRGainMap(ShareableCVPixelBuffer::create(image.platformHDRGainMap()))
 {
 }
 
@@ -61,6 +62,11 @@ std::optional<DestinationColorSpace> ShareableBitmapConfiguration::validateColor
         return colorSpaceAsRGB;
 
     return DestinationColorSpace::ExtendedSRGB();
+}
+
+std::optional<ShareableCVPixelBufferHandle> ShareableBitmapConfiguration::createReadOnlyHDRGainMapHandle() const
+{
+    return m_sharedHDRGainMap ? m_sharedHDRGainMap->createReadOnlyHandle() : std::nullopt;
 }
 
 CheckedUint32 ShareableBitmapConfiguration::calculateBitsPerComponent(const DestinationColorSpace& colorSpace)
@@ -155,6 +161,7 @@ RefPtr<ShareableBitmap> ShareableBitmap::createFromImagePixels(NativeImage& imag
         return nullptr;
 
     memcpySpan(sharedMemory->mutableSpan(), bytes);
+
     return adoptRef(new ShareableBitmap(configuration, sharedMemory.releaseNonNull()));
 }
 
@@ -240,7 +247,6 @@ PlatformImagePtr ShareableBitmap::createPlatformImage(BackingStoreCopy copyBehav
         return adoptCF(CGImageCreateWithContentHeadroom(m_configuration.headroom(), size().width(), size().height(), bitsPerComponent, bitsPerPixel, bytesPerRow, m_configuration.protectedPlatformColorSpace().get(), m_configuration.bitmapInfo(), dataProvider.get(), 0, shouldInterpolate == ShouldInterpolate::Yes, kCGRenderingIntentDefault));
 #endif
     return adoptCF(CGImageCreate(size().width(), size().height(), bitsPerComponent, bitsPerPixel, bytesPerRow, m_configuration.protectedPlatformColorSpace().get(), m_configuration.bitmapInfo(), dataProvider.get(), 0, shouldInterpolate == ShouldInterpolate::Yes, kCGRenderingIntentDefault));
-
 }
 
 void ShareableBitmap::releaseBitmapContextData(void* typelessBitmap, void* typelessData)
