@@ -224,7 +224,7 @@ TemporalPlainDate::mergeDateFields(JSGlobalObject* globalObject, JSObject* tempo
         day = dayProperty.toIntegerOrInfinity(globalObject);
         RETURN_IF_EXCEPTION(scope, { });
 
-        if (day.value() <= 0 || !std::isfinite(day.value())) {
+        if (day.value() <= 0 || !std::isfinite(day.value())) [[unlikely]] {
             throwRangeError(globalObject, scope, "day property must be positive and finite"_s);
             return { };
         }
@@ -239,7 +239,7 @@ TemporalPlainDate::mergeDateFields(JSGlobalObject* globalObject, JSObject* tempo
         month = monthProperty.toIntegerOrInfinity(globalObject);
         RETURN_IF_EXCEPTION(scope, { });
 
-        if (month.value() <= 0 || !std::isfinite(month.value())) {
+        if (month.value() <= 0 || !std::isfinite(month.value())) [[unlikely]] {
             throwRangeError(globalObject, scope, "month property must be positive and finite"_s);
             return { };
         }
@@ -266,7 +266,7 @@ TemporalPlainDate::mergeDateFields(JSGlobalObject* globalObject, JSObject* tempo
         year = yearProperty.toIntegerOrInfinity(globalObject);
         RETURN_IF_EXCEPTION(scope, { });
 
-        if (!std::isfinite(year.value())) {
+        if (!std::isfinite(year.value())) [[unlikely]] {
             throwRangeError(globalObject, scope, "year property must be finite"_s);
             return { };
         }
@@ -274,25 +274,24 @@ TemporalPlainDate::mergeDateFields(JSGlobalObject* globalObject, JSObject* tempo
     }
 
     if (monthCodePresent) {
-        if (!otherMonth) {
+        if (!otherMonth) [[unlikely]] {
             throwRangeError(globalObject, scope, "Invalid monthCode property"_s);
             return { };
         }
         if (!month)
             month = otherMonth->monthNumber;
-        else if (month.value() != otherMonth->monthNumber) {
+        else if (month.value() != otherMonth->monthNumber) [[unlikely]] {
             throwRangeError(globalObject, scope, "month and monthCode properties must match if both are provided"_s);
             return { };
         }
     }
 
     TemporalOverflow overflow = toTemporalOverflow(globalObject, optionsValue);
-
     RETURN_IF_EXCEPTION(scope, { });
 
     // Duplicate code from TemporalPlainDate::toPlainDate so we can convert from
     // double to int32_t / unsigned here
-    if (year && !ISO8601::isYearWithinLimits(*year)) {
+    if (year && !ISO8601::isYearWithinLimits(*year)) [[unlikely]] {
         throwRangeError(globalObject, scope, "year is out of range"_s);
         return { };
     }
@@ -305,7 +304,7 @@ TemporalPlainDate::mergeDateFields(JSGlobalObject* globalObject, JSObject* tempo
         if (overflow == TemporalOverflow::Constrain)
             monthToUse = std::min<unsigned>(*month, 12);
         else {
-            if (!(month >= 1 && month <= 12)) {
+            if (!(month >= 1 && month <= 12)) [[unlikely]] {
                 throwRangeError(globalObject, scope, "month is out of range"_s);
                 return { };
             }
@@ -318,7 +317,7 @@ TemporalPlainDate::mergeDateFields(JSGlobalObject* globalObject, JSObject* tempo
 
     if (overflow == TemporalOverflow::Constrain)
         dayToUse = std::min<unsigned>(dayToUse, daysInMonth);
-    else if (!(dayToUse >= 1 && dayToUse <= daysInMonth)) {
+    else if (!(dayToUse >= 1 && dayToUse <= daysInMonth)) [[unlikely]] {
         throwRangeError(globalObject, scope, "day is out of range"_s);
         return { };
     }
@@ -334,14 +333,14 @@ ISO8601::PlainDate TemporalPlainDate::with(JSGlobalObject* globalObject, JSObjec
     rejectObjectWithCalendarOrTimeZone(globalObject, temporalDateLike);
     RETURN_IF_EXCEPTION(scope, { });
 
-    if (!calendar()->isISO8601()) {
+    if (!calendar()->isISO8601()) [[unlikely]] {
         throwRangeError(globalObject, scope, "unimplemented: with non-ISO8601 calendar"_s);
         return { };
     }
 
     auto [y, m, d, optionalMonthCode, overflow, any] = mergeDateFields(globalObject, temporalDateLike, optionsValue, year(), month(), day());
     RETURN_IF_EXCEPTION(scope, { });
-    if (any == TemporalAnyProperties::None) {
+    if (any == TemporalAnyProperties::None) [[unlikely]] {
         throwTypeError(globalObject, scope, "Object must contain at least one Temporal date property"_s);
         return { };
     }

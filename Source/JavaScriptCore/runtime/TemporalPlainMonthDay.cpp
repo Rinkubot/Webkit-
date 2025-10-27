@@ -128,7 +128,7 @@ ISO8601::PlainDate TemporalPlainMonthDay::with(JSGlobalObject* globalObject, JSO
     rejectObjectWithCalendarOrTimeZone(globalObject, temporalMonthDayLike);
     RETURN_IF_EXCEPTION(scope, { });
 
-    if (!calendar()->isISO8601()) {
+    if (!calendar()->isISO8601()) [[unlikely]] {
         throwRangeError(globalObject, scope, "unimplemented: with non-ISO8601 calendar"_s);
         return { };
     }
@@ -137,7 +137,7 @@ ISO8601::PlainDate TemporalPlainMonthDay::with(JSGlobalObject* globalObject, JSO
         TemporalPlainDate::mergeDateFields(globalObject, temporalMonthDayLike, optionsValue,
             1972, month(), day());
     RETURN_IF_EXCEPTION(scope, { });
-    if (any == TemporalAnyProperties::None) {
+    if (any == TemporalAnyProperties::None) [[unlikely]] {
         throwTypeError(globalObject, scope, "Object must contain at least one Temporal date property"_s);
         return { };
     }

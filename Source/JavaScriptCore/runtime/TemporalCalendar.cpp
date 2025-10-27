@@ -156,20 +156,20 @@ JSObject* TemporalCalendar::from(JSGlobalObject* globalObject, JSValue calendarL
 
     // FIXME: non-ISO8601 calendars
     if ((format == TemporalDateFormat::Date || format == TemporalDateFormat::YearMonth)
-        && !year) {
+        && !year) [[unlikely]] {
         throwTypeError(globalObject, scope, "year must be supplied for this Temporal type"_s);
         return;
     }
     if (monthCode) {
-        if (monthCode->isLeapMonth) {
+        if (monthCode->isLeapMonth) [[unlikely]] {
             throwRangeError(globalObject, scope, "iso8601 calendar does not have leap months"_s);
             return;
         }
-        if (monthCode->monthNumber > 12) {
+        if (monthCode->monthNumber > 12) [[unlikely]] {
             throwRangeError(globalObject, scope, "month must be <= 12 with iso8601 calendar"_s);
             return;
         }
-        if (month != monthCode->monthNumber) {
+        if (month != monthCode->monthNumber) [[unlikely]] {
             throwRangeError(globalObject, scope, "month does not match month code"_s);
             return;
         }
@@ -194,18 +194,16 @@ ISO8601::PlainDate TemporalCalendar::isoDateFromFields(JSGlobalObject* globalObj
         JSValue dayProperty = temporalDateLike->get(globalObject, vm.propertyNames->day);
         RETURN_IF_EXCEPTION(scope, { });
 
-        if (dayProperty.isUndefined()) {
+        if (dayProperty.isUndefined()) [[unlikely]] {
             throwTypeError(globalObject, scope, "day property must be present"_s);
             return { };
         }
 
-        if (!dayProperty.isUndefined()) {
-            day = dayProperty.toIntegerOrInfinity(globalObject);
-            RETURN_IF_EXCEPTION(scope, { });
-            if (!(day > 0 && std::isfinite(day))) {
-                throwRangeError(globalObject, scope, "day property must be positive and finite"_s);
-                return { };
-            }
+        day = dayProperty.toIntegerOrInfinity(globalObject);
+        RETURN_IF_EXCEPTION(scope, { });
+        if (!(day > 0 && std::isfinite(day))) [[unlikely]] {
+            throwRangeError(globalObject, scope, "day property must be positive and finite"_s);
+            return { };
         }
     }
 
@@ -222,12 +220,12 @@ ISO8601::PlainDate TemporalCalendar::isoDateFromFields(JSGlobalObject* globalObj
     std::optional<ParsedMonthCode> otherMonth;
     bool monthCodePresent = false;
     if (monthCodeProperty.isUndefined()) {
-        if (monthProperty.isUndefined()) {
+        if (monthProperty.isUndefined()) [[unlikely]] {
             throwTypeError(globalObject, scope, "Either month or monthCode property must be provided"_s);
             return { };
         }
 
-        if (!(month > 0 && std::isfinite(month))) {
+        if (!(month > 0 && std::isfinite(month))) [[unlikely]] {
             throwRangeError(globalObject, scope, "month property must be positive and finite"_s);
             return { };
         }
@@ -238,7 +236,7 @@ ISO8601::PlainDate TemporalCalendar::isoDateFromFields(JSGlobalObject* globalObj
 
         otherMonth = ISO8601::parseMonthCode(monthCodeString);
 
-        if (!otherMonth) {
+        if (!otherMonth) [[unlikely]] {
             throwRangeError(globalObject, scope, "Invalid monthCode property"_s);
             return { };
         }
@@ -249,7 +247,7 @@ ISO8601::PlainDate TemporalCalendar::isoDateFromFields(JSGlobalObject* globalObj
     RETURN_IF_EXCEPTION(scope, { });
 
     if (format != TemporalDateFormat::MonthDay) {
-        if (yearProperty.isUndefined()) {
+        if (yearProperty.isUndefined()) [[unlikely]] {
             throwTypeError(globalObject, scope, "year property must be present"_s);
             return { };
         }
@@ -258,7 +256,7 @@ ISO8601::PlainDate TemporalCalendar::isoDateFromFields(JSGlobalObject* globalObj
     if (!yearProperty.isUndefined()) {
         year = yearProperty.toIntegerOrInfinity(globalObject);
         RETURN_IF_EXCEPTION(scope, { });
-        if (!std::isfinite(year)) {
+        if (!std::isfinite(year)) [[unlikely]] {
             throwRangeError(globalObject, scope, "year property must be finite"_s);
             return { };
         }
@@ -269,14 +267,14 @@ ISO8601::PlainDate TemporalCalendar::isoDateFromFields(JSGlobalObject* globalObj
         ASSERT(otherMonth);
 
         // FIXME: ISO8601 calendar assumed
-        if (otherMonth->monthNumber < 1 || otherMonth->monthNumber > 12 || otherMonth->isLeapMonth) {
+        if (otherMonth->monthNumber < 1 || otherMonth->monthNumber > 12 || otherMonth->isLeapMonth) [[unlikely]] {
             throwRangeError(globalObject, scope, "month code is not valid for ISO 8601 calendar"_s);
             return { };
         }
 
         if (monthProperty.isUndefined())
             month = otherMonth->monthNumber;
-        else if (otherMonth->monthNumber != month) {
+        else if (otherMonth->monthNumber != month) [[unlikely]] {
             throwRangeError(globalObject, scope, "month and monthCode properties must match if both are provided"_s);
             return { };
         }
@@ -284,7 +282,7 @@ ISO8601::PlainDate TemporalCalendar::isoDateFromFields(JSGlobalObject* globalObj
 
     // Duplicate code from TemporalPlainDate::toPlainDate so we can convert from
     // double to int32_t / unsigned here
-    if (!ISO8601::isYearWithinLimits(year)) {
+    if (!ISO8601::isYearWithinLimits(year)) [[unlikely]] {
         throwRangeError(globalObject, scope, "year is out of range"_s);
         return { };
     }
@@ -295,12 +293,12 @@ ISO8601::PlainDate TemporalCalendar::isoDateFromFields(JSGlobalObject* globalObj
         day = std::min<unsigned>(day, daysInMonth);
     }
 
-    if (!(month >= 1 && month <= 12)) {
+    if (!(month >= 1 && month <= 12)) [[unlikely]] {
         throwRangeError(globalObject, scope, "month is out of range"_s);
         return { };
     }
 
-    if (!(day >= 1 && day <= daysInMonth)) {
+    if (!(day >= 1 && day <= daysInMonth)) [[unlikely]] {
         throwRangeError(globalObject, scope, "day is out of range"_s);
         return { };
     }
@@ -329,7 +327,7 @@ ISO8601::PlainDate TemporalCalendar::isoDateFromFields(JSGlobalObject* globalObj
 
     auto plainDate = ISO8601::PlainDate(year, month, day);
     bool valid = ISO8601::isDateTimeWithinLimits(plainDate.year(), plainDate.month(), plainDate.day(), 12, 0, 0, 0, 0, 0);
-    if (!valid) {
+    if (!valid) [[unlikely]] {
         throwRangeError(globalObject, scope, "date time is out of range of ECMAScript representation"_s);
         return { };
     }
@@ -348,7 +346,7 @@ ISO8601::PlainDate TemporalCalendar::monthDayFromFields(JSGlobalObject* globalOb
     RETURN_IF_EXCEPTION(scope, { });
     double year = referenceYear.value_or(1972);
     auto result = TemporalDuration::regulateISODate(year, month, day, overflow);
-    if (!result || !ISO8601::isValidISODate(result->year(), result->month(), result->day())) {
+    if (!result || !ISO8601::isValidISODate(result->year(), result->month(), result->day())) [[unlikely]] {
         throwRangeError(globalObject, scope, "monthDayFromFields: date is out of range of ECMAScript representation"_s);
         return { };
     }

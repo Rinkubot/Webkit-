@@ -124,6 +124,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalPlainDateTimeConstructorFuncFrom, (JSGlobalObje
     if (itemValue.inherits<TemporalPlainDateTime>()) {
         // Validate overflow
         toTemporalOverflow(globalObject, options);
+        RETURN_IF_EXCEPTION(scope, { });
 
         RELEASE_AND_RETURN(scope, JSValue::encode(TemporalPlainDateTime::create(vm, globalObject->plainDateTimeStructure(), jsCast<TemporalPlainDateTime*>(itemValue)->plainDate(), jsCast<TemporalPlainDateTime*>(itemValue)->plainTime())));
     }

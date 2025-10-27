@@ -135,11 +135,11 @@ JSC_DEFINE_HOST_FUNCTION(temporalPlainMonthDayPrototypeFuncWith, (JSGlobalObject
     auto scope = DECLARE_THROW_SCOPE(vm);
 
     auto* monthDay = jsDynamicCast<TemporalPlainMonthDay*>(callFrame->thisValue());
-    if (!monthDay)
+    if (!monthDay) [[unlikely]]
         return throwVMTypeError(globalObject, scope, "Temporal.PlainMonthDay.prototype.with called on value that's not a PlainMonthDay"_s);
 
     JSValue temporalMonthDayLike  = callFrame->argument(0);
-    if (!temporalMonthDayLike.isObject())
+    if (!temporalMonthDayLike.isObject()) [[unlikely]]
         return throwVMTypeError(globalObject, scope, "First argument to Temporal.PlainMonthDay.prototype.with must be an object"_s);
 
     auto result = monthDay->with(globalObject, asObject(temporalMonthDayLike), callFrame->argument(1));
