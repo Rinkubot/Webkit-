@@ -332,7 +332,6 @@ ISO8601::PlainDate TemporalCalendar::isoDateFromFields(JSGlobalObject* globalObj
         return { };
     }
 
-
     return plainDate;
 }
 
