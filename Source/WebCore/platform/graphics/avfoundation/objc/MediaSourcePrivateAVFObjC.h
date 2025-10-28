@@ -108,6 +108,8 @@ public:
 
     void setResourceOwner(const ProcessIdentity& resourceOwner) { m_resourceOwner = resourceOwner; }
 
+    static WorkQueue& queueSingleton();
+
 private:
     friend class SourceBufferPrivateAVFObjC;
 
