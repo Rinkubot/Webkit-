@@ -78,20 +78,26 @@ AVTrackPrivateAVFObjCImpl::AVTrackPrivateAVFObjCImpl(AVPlayerItemTrack* track)
     : m_playerItemTrack(track)
     , m_assetTrack([track assetTrack])
 {
-    initializeAssetTrack();
+    ensureOnMainThread([protectedThis = Ref { *this }] {
+        protectedThis->initializeAssetTrack();
+    });
 }
 
 AVTrackPrivateAVFObjCImpl::AVTrackPrivateAVFObjCImpl(AVAssetTrack* track)
     : m_assetTrack(track)
 {
-    initializeAssetTrack();
+    ensureOnMainThread([protectedThis = Ref { *this }] {
+        protectedThis->initializeAssetTrack();
+    });
 }
 
 AVTrackPrivateAVFObjCImpl::AVTrackPrivateAVFObjCImpl(MediaSelectionOptionAVFObjC& option)
     : m_mediaSelectionOption(&option)
     , m_assetTrack(option.assetTrack())
 {
-    initializeAssetTrack();
+    ensureOnMainThread([protectedThis = Ref { *this }] {
+        protectedThis->initializeAssetTrack();
+    });
 }
 
 AVTrackPrivateAVFObjCImpl::~AVTrackPrivateAVFObjCImpl() = default;
@@ -101,8 +107,8 @@ void AVTrackPrivateAVFObjCImpl::initializeAssetTrack()
     if (!m_assetTrack)
         return;
 
-    [m_assetTrack loadValuesAsynchronouslyForKeys:assetTrackConfigurationKeyNames() completionHandler:[weakThis = WeakPtr(this)] () mutable {
-        callOnMainThread([weakThis = WTFMove(weakThis)] {
+    [m_assetTrack loadValuesAsynchronouslyForKeys:assetTrackConfigurationKeyNames() completionHandler:[weakThis = ThreadSafeWeakPtr { *this }] {
+        callOnMainThread([weakThis] {
             if (RefPtr protectedThis = weakThis.get())
                 protectedThis->initializationCompleted();
         });
@@ -111,6 +117,8 @@ void AVTrackPrivateAVFObjCImpl::initializeAssetTrack()
 
 void AVTrackPrivateAVFObjCImpl::initializationCompleted()
 {
+    assertIsMainThread();
+
     if (m_audioTrackConfigurationObserver)
         (*m_audioTrackConfigurationObserver)();
     if (m_videoTrackConfigurationObserver)
@@ -119,6 +127,8 @@ void AVTrackPrivateAVFObjCImpl::initializationCompleted()
 
 bool AVTrackPrivateAVFObjCImpl::enabled() const
 {
+    assertIsMainThread();
+
     if (m_playerItemTrack)
         return [m_playerItemTrack isEnabled];
     if (RefPtr mediaSelectionOption = m_mediaSelectionOption)
@@ -129,6 +139,8 @@ bool AVTrackPrivateAVFObjCImpl::enabled() const
 
 void AVTrackPrivateAVFObjCImpl::setEnabled(bool enabled)
 {
+    assertIsMainThread();
+
     if (m_playerItemTrack)
         [m_playerItemTrack setEnabled:enabled];
     else if (RefPtr mediaSelectionOption = m_mediaSelectionOption)
@@ -139,6 +151,8 @@ void AVTrackPrivateAVFObjCImpl::setEnabled(bool enabled)
 
 AudioTrackPrivate::Kind AVTrackPrivateAVFObjCImpl::audioKind() const
 {
+    assertIsMainThread();
+    
     if (m_assetTrack) {
         if ([m_assetTrack hasMediaCharacteristic:AVMediaCharacteristicIsAuxiliaryContent])
             return AudioTrackPrivate::Kind::Alternative;
@@ -166,6 +180,8 @@ AudioTrackPrivate::Kind AVTrackPrivateAVFObjCImpl::audioKind() const
 
 VideoTrackPrivate::Kind AVTrackPrivateAVFObjCImpl::videoKind() const
 {
+    assertIsMainThread();
+
     if (m_assetTrack) {
         if ([m_assetTrack hasMediaCharacteristic:AVMediaCharacteristicDescribesVideoForAccessibility])
             return VideoTrackPrivate::Kind::Sign;
@@ -197,6 +213,8 @@ VideoTrackPrivate::Kind AVTrackPrivateAVFObjCImpl::videoKind() const
 
 InbandTextTrackPrivate::Kind AVTrackPrivateAVFObjCImpl::textKindForAVAssetTrack(const AVAssetTrack* track)
 {
+    assertIsMainThread();
+
     NSString *mediaType = [track mediaType];
     if ([mediaType isEqualToString:AVMediaTypeClosedCaption])
         return InbandTextTrackPrivate::Kind::Captions;
@@ -227,6 +245,8 @@ InbandTextTrackPrivate::Kind AVTrackPrivateAVFObjCImpl::textKindForAVAssetTrack(
 
 InbandTextTrackPrivate::Kind AVTrackPrivateAVFObjCImpl::textKindForAVMediaSelectionOption(const AVMediaSelectionOption *option)
 {
+    assertIsMainThread();
+
     NSString *mediaType = [option mediaType];
     if ([mediaType isEqualToString:AVMediaTypeClosedCaption])
         return InbandTextTrackPrivate::Kind::Captions;
@@ -250,6 +270,8 @@ InbandTextTrackPrivate::Kind AVTrackPrivateAVFObjCImpl::textKindForAVMediaSelect
 
 InbandTextTrackPrivate::Kind AVTrackPrivateAVFObjCImpl::textKind() const
 {
+    assertIsMainThread();
+
     if (m_assetTrack)
         return textKindForAVAssetTrack(m_assetTrack.get());
 
@@ -261,6 +283,8 @@ InbandTextTrackPrivate::Kind AVTrackPrivateAVFObjCImpl::textKind() const
 
 int AVTrackPrivateAVFObjCImpl::index() const
 {
+    assertIsMainThread();
+
     if (m_assetTrack)
         return [[[m_assetTrack asset] tracks] indexOfObject:m_assetTrack.get()];
     if (RefPtr mediaSelectionOption = m_mediaSelectionOption)
@@ -271,6 +295,8 @@ int AVTrackPrivateAVFObjCImpl::index() const
 
 TrackID AVTrackPrivateAVFObjCImpl::id() const
 {
+    assertIsMainThread();
+
     if (m_assetTrack)
         return [m_assetTrack trackID];
     if (m_mediaSelectionOption)
@@ -281,6 +307,8 @@ TrackID AVTrackPrivateAVFObjCImpl::id() const
 
 String AVTrackPrivateAVFObjCImpl::label() const
 {
+    assertIsMainThread();
+
     ASSERT(m_assetTrack || m_mediaSelectionOption);
 
     NSArray *commonMetadata = nil;
@@ -302,6 +330,8 @@ String AVTrackPrivateAVFObjCImpl::label() const
 
 String AVTrackPrivateAVFObjCImpl::language() const
 {
+    assertIsMainThread();
+
     if (m_assetTrack) {
         auto language = languageForAVAssetTrack(m_assetTrack.get());
         if (!language.isEmpty())
@@ -319,6 +349,8 @@ String AVTrackPrivateAVFObjCImpl::language() const
 
 String AVTrackPrivateAVFObjCImpl::languageForAVAssetTrack(AVAssetTrack* track)
 {
+    assertIsMainThread();
+
     NSString *language = [track extendedLanguageTag];
 
     // If the language code is stored as a QuickTime 5-bit packed code there aren't enough bits for a full
@@ -336,6 +368,8 @@ String AVTrackPrivateAVFObjCImpl::languageForAVAssetTrack(AVAssetTrack* track)
 
 String AVTrackPrivateAVFObjCImpl::languageForAVMediaSelectionOption(AVMediaSelectionOption* option)
 {
+    assertIsMainThread();
+
     NSString *language = [option extendedLanguageTag];
 
     // If the language code is stored as a QuickTime 5-bit packed code there aren't enough bits for a full
@@ -353,6 +387,8 @@ String AVTrackPrivateAVFObjCImpl::languageForAVMediaSelectionOption(AVMediaSelec
 
 PlatformVideoTrackConfiguration AVTrackPrivateAVFObjCImpl::videoTrackConfiguration() const
 {
+    assertIsMainThread();
+
     return {
         { codec() },
         width(),
@@ -367,6 +403,8 @@ PlatformVideoTrackConfiguration AVTrackPrivateAVFObjCImpl::videoTrackConfigurati
 
 PlatformAudioTrackConfiguration AVTrackPrivateAVFObjCImpl::audioTrackConfiguration() const
 {
+    assertIsMainThread();
+
     return {
         { codec() },
         sampleRate(),
@@ -377,6 +415,8 @@ PlatformAudioTrackConfiguration AVTrackPrivateAVFObjCImpl::audioTrackConfigurati
 
 static RetainPtr<CMFormatDescriptionRef> formatDescriptionFor(const AVTrackPrivateAVFObjCImpl& impl)
 {
+    assertIsMainThread();
+
     auto assetTrack = assetTrackFor(impl);
     if (!assetTrack || [assetTrack statusOfValueForKey:@"formatDescriptions" error:nil] != AVKeyValueStatusLoaded)
         return nullptr;
@@ -386,11 +426,15 @@ static RetainPtr<CMFormatDescriptionRef> formatDescriptionFor(const AVTrackPriva
 
 String AVTrackPrivateAVFObjCImpl::codec() const
 {
+    assertIsMainThread();
+
     return codecFromFormatDescription(formatDescriptionFor(*this).get());
 }
 
 uint32_t AVTrackPrivateAVFObjCImpl::width() const
 {
+    assertIsMainThread();
+
     if (auto assetTrack = assetTrackFor(*this))
         return assetTrack.naturalSize.width;
     ASSERT_NOT_REACHED();
@@ -399,6 +443,8 @@ uint32_t AVTrackPrivateAVFObjCImpl::width() const
 
 uint32_t AVTrackPrivateAVFObjCImpl::height() const
 {
+    assertIsMainThread();
+
     if (auto assetTrack = assetTrackFor(*this))
         return assetTrack.naturalSize.height;
     ASSERT_NOT_REACHED();
@@ -407,6 +453,8 @@ uint32_t AVTrackPrivateAVFObjCImpl::height() const
 
 PlatformVideoColorSpace AVTrackPrivateAVFObjCImpl::colorSpace() const
 {
+    assertIsMainThread();
+
     if (auto colorSpace = colorSpaceFromFormatDescription(formatDescriptionFor(*this).get()))
         return *colorSpace;
     return { };
@@ -414,6 +462,8 @@ PlatformVideoColorSpace AVTrackPrivateAVFObjCImpl::colorSpace() const
 
 double AVTrackPrivateAVFObjCImpl::framerate() const
 {
+    assertIsMainThread();
+
     auto assetTrack = assetTrackFor(*this);
     if (!assetTrack)
         return 0;
@@ -424,6 +474,8 @@ double AVTrackPrivateAVFObjCImpl::framerate() const
 
 uint32_t AVTrackPrivateAVFObjCImpl::sampleRate() const
 {
+    assertIsMainThread();
+
     auto formatDescription = formatDescriptionFor(*this);
     if (!formatDescription)
         return 0;
@@ -437,6 +489,8 @@ uint32_t AVTrackPrivateAVFObjCImpl::sampleRate() const
 
 uint32_t AVTrackPrivateAVFObjCImpl::numberOfChannels() const
 {
+    assertIsMainThread();
+
     auto formatDescription = formatDescriptionFor(*this);
     if (!formatDescription)
         return 0;
@@ -450,6 +504,8 @@ uint32_t AVTrackPrivateAVFObjCImpl::numberOfChannels() const
 
 uint64_t AVTrackPrivateAVFObjCImpl::bitrate() const
 {
+    assertIsMainThread();
+
     auto assetTrack = assetTrackFor(*this);
     if (!assetTrack)
         return 0;
@@ -462,11 +518,15 @@ uint64_t AVTrackPrivateAVFObjCImpl::bitrate() const
 
 std::optional<SpatialVideoMetadata> AVTrackPrivateAVFObjCImpl::spatialVideoMetadata() const
 {
+    assertIsMainThread();
+
     return spatialVideoMetadataFromFormatDescription(formatDescriptionFor(*this).get());
 }
 
 std::optional<VideoProjectionMetadata> AVTrackPrivateAVFObjCImpl::videoProjectionMetadata() const
 {
+    assertIsMainThread();
+
     return videoProjectionMetadataFromFormatDescription(formatDescriptionFor(*this).get());
 }
 
