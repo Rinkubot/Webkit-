@@ -112,7 +112,7 @@ void MediaSourcePrivate::seekToTime(const MediaTime& seekTime)
 
 void MediaSourcePrivate::removeSourceBuffer(SourceBufferPrivate& sourceBuffer)
 {
-    assertIsCurrent(m_dispatcher);
+    assertIsCurrent(m_dispatcher.get());
 
     ASSERT(m_sourceBuffers.contains(&sourceBuffer));
 
@@ -132,6 +132,11 @@ void MediaSourcePrivate::removeSourceBuffer(SourceBufferPrivate& sourceBuffer)
 
     if (bufferedChanged)
         updateBufferedRanges();
+
+    if (m_tracksTypes.contains(&sourceBuffer)) {
+        m_tracksTypes.remove(&sourceBuffer);
+        updateTracksType();
+    }
 }
 
 void MediaSourcePrivate::sourceBufferPrivateDidChangeActiveState(SourceBufferPrivate& sourceBuffer, bool active)
@@ -154,6 +159,9 @@ void MediaSourcePrivate::sourceBufferPrivateDidChangeActiveState(SourceBufferPri
 
 bool MediaSourcePrivate::hasAudio() const
 {
+    if (supportsTracksTypeChanged())
+        return m_tracksType.load().contains(TrackInfoTrackType::Audio);
+
     ASSERT(m_dispatcher->isCurrent() || Thread::mayBeGCThread());
 
     return std::ranges::any_of(m_activeSourceBuffers, [](auto* sourceBuffer) {
@@ -163,6 +171,9 @@ bool MediaSourcePrivate::hasAudio() const
 
 bool MediaSourcePrivate::hasVideo() const
 {
+    if (supportsTracksTypeChanged())
+        return m_tracksType.load().contains(TrackInfoTrackType::Video);
+
     assertIsCurrent(m_dispatcher);
 
     return std::ranges::any_of(m_activeSourceBuffers, [](auto* sourceBuffer) {
@@ -170,10 +181,26 @@ bool MediaSourcePrivate::hasVideo() const
     });
 }
 
+void MediaSourcePrivate::tracksTypeChanged(SourceBufferPrivate& sourceBuffer, TracksType type)
+{
+    assertIsCurrent(m_dispatcher.get());
+
+    m_tracksTypes.set(&sourceBuffer, type);
+    updateTracksType();
+}
+
+void MediaSourcePrivate::updateTracksType()
+{
+    assertIsCurrent(m_dispatcher.get());
+
+    TracksType tracksType;
+    for (auto& type : m_tracksTypes)
+        tracksType |= type.value;
+    m_tracksType = tracksType;
+}
+
 void MediaSourcePrivate::durationChanged(const MediaTime& duration)
 {
-    assertIsCurrent(m_dispatcher);
-
     {
         Locker locker { m_lock };
         m_duration = duration;

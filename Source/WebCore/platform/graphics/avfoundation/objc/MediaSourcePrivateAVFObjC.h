@@ -120,6 +120,7 @@ private:
     void setSourceBufferWithSelectedVideo(SourceBufferPrivateAVFObjC*);
 
     void bufferedChanged(const PlatformTimeRanges&) final;
+    bool supportsTracksTypeChanged() const final { return true; }
 
     ThreadSafeWeakPtr<MediaPlayerPrivateMediaSourceAVFObjC> m_player;
     SourceBufferPrivateAVFObjC* m_sourceBufferWithSelectedVideo { nullptr };
