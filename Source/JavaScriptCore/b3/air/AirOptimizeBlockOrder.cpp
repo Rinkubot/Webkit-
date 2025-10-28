@@ -125,7 +125,7 @@ public:
         m_successors.append(block);
     }
 
-    void process(BlockWorklist& worklist)
+    void sort()
     {
         // We prefer a stable sort, and we don't want it to go off the rails if we see NaN. Also, the number
         // of successors is bounded. In fact, it currently cannot be more than 2. :-)
@@ -134,12 +134,29 @@ public:
             [] (BasicBlock* left, BasicBlock* right) {
                 return left->frequency() < right->frequency();
             });
+    }
+
+    void process(BlockWorklist& worklist)
+    {
+        sort();
 
         // Pushing the successors in ascending order of frequency ensures that the very next block we visit
         // is our highest-frequency successor (unless that successor has already been visited).
         for (unsigned i = 0; i < m_successors.size(); ++i)
             worklist.push(m_successors[i]);
-        
+
+        m_successors.shrink(0);
+    }
+
+    void process(ChainWorklist& worklist)
+    {
+        sort();
+
+        // Pushing the successors in ascending order of frequency ensures that the very next block we visit
+        // is our highest-frequency successor (unless that successor has already been visited).
+        for (unsigned i = 0; i < m_successors.size(); ++i)
+            worklist.append(m_successors[i]);
+
         m_successors.shrink(0);
     }
 
@@ -153,10 +170,11 @@ Vector<BasicBlock*> blocksInOptimizedOrder(Code& code)
 {
     Vector<BasicBlock*> blocksInOrder;
 
-    BlockWorklist fastWorklist;
-    SortedSuccessors sortedSuccessors;
     SortedSuccessors sortedSlowSuccessors;
-    
+    SortedSuccessors sortedSuccessors;
+    ChainWorklist chainWorklist;
+    IndexSet<BasicBlock*> done;
+
     // We expect entrypoint lowering to have already happened.
     RELEASE_ASSERT(code.numEntrypoints());
 
@@ -173,13 +191,25 @@ Vector<BasicBlock*> blocksInOptimizedOrder(Code& code)
         appendSuccessor(code.entrypoint(i));
     
     // Always push the primary successor last so that it gets highest priority.
-    fastWorklist.push(code.entrypoint(0).block());
-    
-    while (BasicBlock* block = fastWorklist.pop()) {
+    chainWorklist.append(code.entrypoint(0).block());
+
+    while (BasicBlock* block = chainWorklist.pop(done)) {
+        assert(!done.contains(block));
+
+        done.add(block);
         blocksInOrder.append(block);
-        for (FrequentedBlock& successor : block->successors())
-            appendSuccessor(successor);
-        sortedSuccessors.process(fastWorklist);
+
+        size_t size = chainWorklist.size();
+
+        for (FrequentedBlock& successor : block->successors()) {
+            if (!done.contains(successor.block()))
+                appendSuccessor(successor);
+        }
+        sortedSuccessors.process(chainWorklist);
+
+        // Detect if we added a successor. If not decide for a good candidate.
+        if (size == chainWorklist.size())
+            chainWorklist.markStartNewChain();
     }
 
     BlockWorklist slowWorklist;
@@ -187,16 +217,18 @@ Vector<BasicBlock*> blocksInOptimizedOrder(Code& code)
 
     while (BasicBlock* block = slowWorklist.pop()) {
         // We might have already processed this block.
-        if (fastWorklist.saw(block))
+        if (done.contains(block))
             continue;
-        
+
+        done.add(block);
+
         blocksInOrder.append(block);
         for (BasicBlock* successor : block->successorBlocks())
-            sortedSuccessors.append(successor);
-        sortedSuccessors.process(slowWorklist);
+            sortedSlowSuccessors.append(successor);
+        sortedSlowSuccessors.process(slowWorklist);
     }
 
-    ASSERT(fastWorklist.isEmpty());
+    ASSERT(chainWorklist.isEmpty());
     ASSERT(slowWorklist.isEmpty());
 
     return blocksInOrder;
