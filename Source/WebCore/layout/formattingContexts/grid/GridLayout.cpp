@@ -70,7 +70,7 @@ auto GridLayout::placeGridItems(const UnplacedGridItems& unplacedGridItems, cons
         size_t implicitGridRowsCount;
     };
 
-    ImplicitGrid implicitGrid(gridTemplateColumnsTrackSizes.size(), gridTemplateRowsTrackSizes.size());
+    ImplicitGrid implicitGrid(static_cast<int>(gridTemplateColumnsTrackSizes.size()), static_cast<int>(gridTemplateRowsTrackSizes.size()), unplacedGridItems);
 
     // 1. Position anything that's not auto-positioned.
     auto& nonAutoPositionedGridItems = unplacedGridItems.nonAutoPositionedItems;
@@ -87,8 +87,6 @@ auto GridLayout::placeGridItems(const UnplacedGridItems& unplacedGridItems, cons
     // 3. FIXME: Process auto-positioned items (not implemented yet)
     ASSERT(unplacedGridItems.autoPositionedItems.isEmpty());
 
-    ASSERT(implicitGrid.columnsCount() == gridTemplateColumnsTrackSizes.size() && implicitGrid.rowsCount() == gridTemplateRowsTrackSizes.size(),
-        "Since we currently only support placing items which fit within the explicit grid, the size of the implicit grid should match the passed in sizes.");
 
     return Result { implicitGrid.gridAreas(), implicitGrid.columnsCount(), implicitGrid.rowsCount() };
 }
