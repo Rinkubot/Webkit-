@@ -32,10 +32,87 @@
 #include "AirCode.h"
 #include "AirPhaseScope.h"
 #include <wtf/BubbleSort.h>
+#include <wtf/Deque.h>
 
 namespace JSC { namespace B3 { namespace Air {
 
 namespace {
+
+class ChainWorklist {
+public:
+    ChainWorklist()
+        : startNewChain(false)
+    {
+    }
+
+    bool isEmpty() const
+    {
+        return blocks.isEmpty();
+    }
+
+    size_t size() const
+    {
+        return blocks.size();
+    }
+
+    BasicBlock* pop(IndexSet<BasicBlock*> &done)
+    {
+        if (startNewChain) {
+            startNewChain = false;
+            return popNewChain(done);
+        }
+
+        return popChain(done);
+    }
+
+    void markStartNewChain()
+    {
+        startNewChain = true;
+    }
+
+    void append(BasicBlock* block)
+    {
+        blocks.append(block);
+    }
+
+    BasicBlock* popChain(IndexSet<BasicBlock*> &done)
+    {
+        // Take the last added successor to continue the chain.
+        // This transforms a jump into a fallthrough.
+        while (!blocks.isEmpty()) {
+            BasicBlock* block = blocks.takeLast();
+            if (done.contains(block))
+                continue;
+
+            return block;
+        }
+        return nullptr;
+    }
+
+    BasicBlock* popNewChain(IndexSet<BasicBlock*> &done)
+    {
+        // Take the oldest added successor to start a new chain.
+        // We prefer this,
+        // - because that keeps earlier blocks earlier
+        // - earlier blocks can still have longer chains
+        // - better locality, instead of iterating further and
+        //   having to backtrack these left-over early blocks
+        while (!blocks.isEmpty()) {
+            BasicBlock* block = blocks.takeFirst();
+            if (done.contains(block))
+                continue;
+
+            return block;
+        }
+        return nullptr;
+    }
+
+private:
+
+    bool startNewChain;
+    Deque<BasicBlock*, 16> blocks;
+};
+
 
 class SortedSuccessors {
 public:
