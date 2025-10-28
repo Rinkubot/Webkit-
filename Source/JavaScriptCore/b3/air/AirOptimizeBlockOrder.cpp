@@ -166,6 +166,146 @@ private:
 
 } // anonymous namespace
 
+static bool detectTriangleStructure(BasicBlock* A, ChainWorklist &worklist, IndexSet<BasicBlock*> &done)
+{
+    // A*
+    // |-----.
+    // |      |
+    // |      C
+    // |      |
+    // |-----'
+    // B
+
+    // Since we don't have actual frequencies,
+    // it is better to schedule C before B
+
+    if (A->numSuccessors() != 2)
+        return false;
+
+    if (A->successor(0).isRare())
+        return false;
+
+    if (A->successor(1).isRare())
+        return false;
+
+    BasicBlock* C = A->successor(0).block();
+    BasicBlock* B = A->successor(1).block();
+    if ((C->numSuccessors() >= 1 && C->successor(0).block() == B)
+        || (C->numSuccessors() >= 2 && C->successor(1).block() == B))
+    {
+        if (!done.contains(B))
+            worklist.append(B);
+        if (!done.contains(C))
+            worklist.append(C);
+        return true;
+    }
+
+    B = A->successor(0).block();
+    C = A->successor(1).block();
+    if ((C->numSuccessors() >= 1 && C->successor(0).block() == B)
+        || (C->numSuccessors() >= 2 && C->successor(1).block() == B))
+    {
+        if (!done.contains(B))
+            worklist.append(B);
+        if (!done.contains(C))
+            worklist.append(C);
+        return true;
+    }
+
+    return false;
+}
+
+static bool detectDiamondStructure(BasicBlock* B, ChainWorklist &worklist, IndexSet<BasicBlock*> &done)
+{
+    //     A
+    //  .--'--.
+    // |       |
+    // B*      C
+    // |       |
+    //  '--.--'
+    //     D
+
+    // B* is the block we are currently looking at.
+
+    // Since we don't have actual frequencies,
+    // it is better to not decide which branch (B,C) is best and
+    // assume both have equal chance.
+    // With a small penalty we better organize it as:
+    // A B C D
+    // That way we have one small jump for case B and for case C,
+    // instead of having no jumps for B and two long jumps for C.
+
+    if (B->numSuccessors() != 1)
+        return false;
+
+    if (B->numPredecessors() != 1)
+        return false;
+
+    if (B->successor(0).isRare())
+        return false;
+
+    BasicBlock* D = B->successor(0).block();
+    BasicBlock* A = B->predecessor(0);
+
+    if (A->numSuccessors() != 2)
+        return false;
+
+    BasicBlock* C;
+    if (A->successor(0).block() == B) {
+        if (A->successor(1).isRare())
+            return false;
+        C = A->successor(1).block();
+    } else if (A->successor(1).block() == B) {
+        if (A->successor(0).isRare())
+            return false;
+        C = A->successor(0).block();
+    } else
+        return false;
+
+    if (C->numSuccessors() != 1)
+        return false;
+
+    if (C->numPredecessors() != 1)
+        return false;
+
+    if (C->successor(0).block() != D)
+        return false;
+
+    if (!done.contains(D))
+        worklist.append(D);
+    if (!done.contains(C))
+        worklist.append(C);
+    return true;
+}
+
+static bool optimizeDualSuccessors(BasicBlock* block, ChainWorklist &worklist, IndexSet<BasicBlock*> &done)
+{
+    if (block->numSuccessors() != 2)
+        return false;
+    if (block->successor(0).isRare())
+        return false;
+    if (block->successor(1).isRare())
+        return false;
+    if (block->successor(0).block()->frequency() != block->successor(1).block()->frequency())
+        return false;
+
+    if (block->successor(0).block()->numPredecessors() == 1
+        && block->successor(1).block()->numPredecessors() > 1)
+    {
+        // Same frequency, with succ[0] having only one predecessor.
+        // and succ[1] having multiple predecessors.
+        // It is better to add succ[0] as last to get a fallthrough.
+        // Since except here there is no chance succ[0] can fallthrough, but succ[1] still can.
+        if (!done.contains(block->successor(1).block()))
+            worklist.append(block->successor(1).block());
+        if (!done.contains(block->successor(0).block()))
+            worklist.append(block->successor(0).block());
+        return true;
+    }
+
+    return false;
+}
+
 Vector<BasicBlock*> blocksInOptimizedOrder(Code& code)
 {
     Vector<BasicBlock*> blocksInOrder;
@@ -201,11 +341,16 @@ Vector<BasicBlock*> blocksInOptimizedOrder(Code& code)
 
         size_t size = chainWorklist.size();
 
-        for (FrequentedBlock& successor : block->successors()) {
-            if (!done.contains(successor.block()))
-                appendSuccessor(successor);
+        if (!detectTriangleStructure(block, chainWorklist, done)
+            && !detectDiamondStructure(block, chainWorklist, done)
+            && !optimizeDualSuccessors(block, chainWorklist, done))
+        {
+            for (FrequentedBlock& successor : block->successors()) {
+                if (!done.contains(successor.block()))
+                    appendSuccessor(successor);
+            }
+            sortedSuccessors.process(chainWorklist);
         }
-        sortedSuccessors.process(chainWorklist);
 
         // Detect if we added a successor. If not decide for a good candidate.
         if (size == chainWorklist.size())
