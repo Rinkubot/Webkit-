@@ -467,13 +467,19 @@ void AudioVideoRendererRemote::setHasProtectedVideoContent(bool isProtected)
 
 AudioVideoRendererRemote::TrackIdentifier AudioVideoRendererRemote::addTrack(TrackType type)
 {
+
     // the sendSync() call requires us to run on the connection's dispatcher, which is the main thread.
-    assertIsMainThread();
-    // FIXME: Uses a new Connection for remote playback, and not the main GPUProcessConnection's one.
-    // FIXME: m_mimeTypeCache is a main-thread only object.
-    auto sendResult = m_gpuProcessConnection.get()->connection().sendSync(Messages::RemoteAudioVideoRendererProxyManager::AddTrack(m_identifier, type), 0);
-    auto result = std::get<0>(sendResult.takeReplyOr(makeUnexpected(PlatformMediaError::IPCError)));
-    ASSERT(!!result);
+    Expected<WebCore::SamplesRendererTrackIdentifier, WebCore::PlatformMediaError> result = makeUnexpected(PlatformMediaError::IPCError);
+    callOnMainRunLoopAndWait([&] {
+        // FIXME: Uses a new Connection for remote playback, and not the main GPUProcessConnection's one.
+        auto sendResult = m_gpuProcessConnection.get()->connection().sendSync(Messages::RemoteAudioVideoRendererProxyManager::AddTrack(m_identifier, type), 0);
+        if (!sendResult.succeeded()) {
+            ASSERT_NOT_REACHED();
+            return;
+        }
+        result = std::get<0>(sendResult.takeReply());
+        ASSERT(!!result);
+    });
     return *result;
 }
 

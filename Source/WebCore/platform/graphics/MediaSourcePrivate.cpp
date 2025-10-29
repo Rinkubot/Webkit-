@@ -106,8 +106,13 @@ Ref<MediaTimePromise> MediaSourcePrivate::waitForTarget(const SeekTarget& target
 
 void MediaSourcePrivate::seekToTime(const MediaTime& seekTime)
 {
-    for (RefPtr sourceBuffer : m_activeSourceBuffers)
-        sourceBuffer->seekToTime(seekTime);
+    ensureOnDispatcher([weakThis = ThreadSafeWeakPtr { *this }, seekTime] {
+        RefPtr protectedThis = weakThis.get();
+        if (!protectedThis)
+            return;
+        for (RefPtr sourceBuffer : protectedThis->m_activeSourceBuffers)
+            sourceBuffer->seekToTime(seekTime);
+    });
 }
 
 void MediaSourcePrivate::removeSourceBuffer(SourceBufferPrivate& sourceBuffer)

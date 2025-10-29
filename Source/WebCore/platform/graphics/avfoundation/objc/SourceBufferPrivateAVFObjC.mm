@@ -156,14 +156,19 @@ void SourceBufferPrivateAVFObjC::setTrackChangeCallbacks(const InitializationSeg
             RefPtr protectedThis = weakThis.get();
             if (!protectedThis)
                 return;
+            protectedThis->ensureOnDispatcher([weakThis, trackId = track.id(), initialized, selected] {
+                RefPtr protectedThis = weakThis.get();
+                if (!protectedThis)
+                    return;
 
-            if (initialized) {
-                protectedThis->trackDidChangeSelected(track, selected);
-                return;
-            }
-            protectedThis->m_pendingTrackChangeTasks.append([weakThis, trackRef = Ref { track }, selected] {
-                if (RefPtr protectedThis = weakThis.get())
-                    protectedThis->trackDidChangeSelected(trackRef, selected);
+                if (initialized) {
+                    protectedThis->videoTrackDidChangeSelected(trackId, selected);
+                    return;
+                }
+                protectedThis->m_pendingTrackChangeTasks.append([weakThis, trackId, selected] {
+                    if (RefPtr protectedThis = weakThis.get())
+                        protectedThis->videoTrackDidChangeSelected(trackId, selected);
+                });
             });
         });
     }
@@ -173,15 +178,20 @@ void SourceBufferPrivateAVFObjC::setTrackChangeCallbacks(const InitializationSeg
             RefPtr protectedThis = weakThis.get();
             if (!protectedThis)
                 return;
+            protectedThis->ensureOnDispatcher([weakThis, trackId = track.id(), initialized, enabled] {
+                RefPtr protectedThis = weakThis.get();
+                if (!protectedThis)
+                    return;
+                
+                if (initialized) {
+                    protectedThis->audioTrackDidChangeEnabled(trackId, enabled);
+                    return;
+                }
 
-            if (initialized) {
-                protectedThis->trackDidChangeEnabled(track, enabled);
-                return;
-            }
-
-            protectedThis->m_pendingTrackChangeTasks.append([weakThis, trackRef = Ref { track }, enabled] {
-                if (RefPtr protectedThis = weakThis.get())
-                    protectedThis->trackDidChangeEnabled(trackRef, enabled);
+                protectedThis->m_pendingTrackChangeTasks.append([weakThis, trackId, enabled] {
+                    if (RefPtr protectedThis = weakThis.get())
+                        protectedThis->audioTrackDidChangeEnabled(trackId, enabled);
+                });
             });
         });
     }
@@ -211,6 +221,7 @@ bool SourceBufferPrivateAVFObjC::precheckInitializationSegment(const Initializat
 {
     ALWAYS_LOG(LOGIDENTIFIER);
 
+    // FIXME: shouldCheckHardwareSupport to be called on main thread. Make precheckInitialisationSegment async?
     if (auto player = this->player(); player && player->shouldCheckHardwareSupport()) {
         for (auto& info : segment.videoTracks) {
             auto codec = FourCC::fromString(Ref { *info.description }->codec());
@@ -251,13 +262,13 @@ void SourceBufferPrivateAVFObjC::processInitializationSegment(std::optional<Init
             auto trackId = videoTrackInfo.track->id();
             if (m_enabledVideoTrackID == trackId) {
                 m_enabledVideoTrackID.reset();
-                trackDidChangeSelected(*videoTrackInfo.track, true);
+                videoTrackDidChangeSelected(trackId, true);
             }
         }
 
         for (auto& audioTrackInfo : segment->audioTracks) {
             if (auto it = m_trackSelectedValues.find(audioTrackInfo.track->id()); it != m_trackSelectedValues.end() && it->second)
-                trackDidChangeEnabled(*audioTrackInfo.track, it->second);
+                audioTrackDidChangeEnabled(audioTrackInfo.track->id(), it->second);
         }
 
         m_isDetached = false;
@@ -267,8 +278,10 @@ void SourceBufferPrivateAVFObjC::processInitializationSegment(std::optional<Init
 
         setTrackChangeCallbacks(*segment, true);
     }
-    if (auto player = this->player())
-        player->characteristicsChanged();
+    callOnMainThread([player = this->player()] {
+        if (player)
+            player->characteristicsChanged();
+    });
 
     ALWAYS_LOG(LOGIDENTIFIER, "initialization segment was processed");
 }
@@ -347,7 +360,10 @@ void SourceBufferPrivateAVFObjC::didProvideContentKeyRequestInitializationDataFo
 
     m_protectedTrackID = trackID;
     m_initData = initData.copyRef();
-    player->keyNeeded(initData);
+    callOnMainThread([player, initData] {
+        if (player)
+            player->keyNeeded(initData);
+    });
 #endif
 
 #if ENABLE(ENCRYPTED_MEDIA) && HAVE(AVCONTENTKEYSESSION)
@@ -355,10 +371,14 @@ void SourceBufferPrivateAVFObjC::didProvideContentKeyRequestInitializationDataFo
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return;
+        RefPtr player = protectedThis->player();
+        if (!player)
+            return;
         if (result) {
             protectedThis->m_waitingForKey = false;
-            if (RefPtr player = protectedThis->player())
+            callOnMainThread([player] {
                 player->waitingForKeyChanged();
+            });
             return;
         }
         switch (result.error()) {
@@ -374,11 +394,11 @@ void SourceBufferPrivateAVFObjC::didProvideContentKeyRequestInitializationDataFo
             if (!keyIDs)
                 return;
             protectedThis->m_waitingForKey = true;
-            if (RefPtr player = protectedThis->player()) {
-                player->initializationDataEncountered(initDataType, initData->tryCreateArrayBuffer());
+            callOnMainThread([player, initDataType, initData = initData->tryCreateArrayBuffer()]() mutable {
+                player->initializationDataEncountered(initDataType, WTFMove(initData));
                 player->waitingForKeyChanged();
                 player->needsVideoLayerChanged();
-            }
+            });
             return;
         }
         default:
@@ -417,8 +437,12 @@ void SourceBufferPrivateAVFObjC::appendCompleted(bool success)
 {
     ALWAYS_LOG(LOGIDENTIFIER);
 
-    if (auto player = this->player(); player && success)
-        player->setLoadingProgresssed(true);
+    if (!success)
+        return;
+    callOnMainThread([player = this->player()] {
+        if (player)
+            player->setLoadingProgresssed(true);
+    });
 }
 
 void SourceBufferPrivateAVFObjC::resetParserStateInternal()
@@ -442,28 +466,28 @@ void SourceBufferPrivateAVFObjC::destroyRendererTracks()
 
 void SourceBufferPrivateAVFObjC::clearTracks()
 {
-    for (auto& pair : m_videoTracks) {
-        RefPtr track = pair.second;
-        track->setSelectedChangedCallback(nullptr);
-        if (auto player = this->player())
-            player->removeVideoTrack(*track);
-    }
-    m_videoTracks.clear();
+    assertIsCurrent(m_dispatcher);
+    callOnMainThread([player = this->player(), videoTracks = std::exchange(m_videoTracks, { }), audioTracks = std::exchange(m_audioTracks, { }), textTracks = std::exchange(m_textTracks, { })] {
+        for (auto& pair : videoTracks) {
+            RefPtr track = pair.second;
+            track->setSelectedChangedCallback(nullptr);
+            if (player)
+                player->removeVideoTrack(*track);
+        }
 
-    for (auto& pair : m_audioTracks) {
-        RefPtr track = pair.second;
-        track->setEnabledChangedCallback(nullptr);
-        if (auto player = this->player())
-            player->removeAudioTrack(*track);
-    }
-    m_audioTracks.clear();
+        for (auto& pair : audioTracks) {
+            RefPtr track = pair.second;
+            track->setEnabledChangedCallback(nullptr);
+            if (player)
+                player->removeAudioTrack(*track);
+        }
 
-    for (auto& pair : m_textTracks) {
-        RefPtr track = pair.second;
-        if (RefPtr player = this->player())
-            player->removeTextTrack(*track);
-    }
-    m_textTracks.clear();
+        for (auto& pair : textTracks) {
+            RefPtr track = pair.second;
+            if (player)
+                player->removeTextTrack(*track);
+        }
+    });
 }
 
 void SourceBufferPrivateAVFObjC::removedFromMediaSource()
@@ -480,9 +504,9 @@ bool SourceBufferPrivateAVFObjC::hasSelectedVideo() const
     return !!m_enabledVideoTrackID;
 }
 
-void SourceBufferPrivateAVFObjC::trackDidChangeSelected(VideoTrackPrivate& track, bool selected)
+void SourceBufferPrivateAVFObjC::videoTrackDidChangeSelected(TrackID trackId, bool selected)
 {
-    auto trackId = track.id();
+    assertIsCurrent(m_dispatcher);
 
     ALWAYS_LOG(LOGIDENTIFIER, "video trackID: ", trackId, ", selected: ", selected);
 
@@ -504,9 +528,9 @@ void SourceBufferPrivateAVFObjC::trackDidChangeSelected(VideoTrackPrivate& track
         mediaSource->hasSelectedVideoChanged(*this);
 }
 
-void SourceBufferPrivateAVFObjC::trackDidChangeEnabled(AudioTrackPrivate& track, bool enabled)
+void SourceBufferPrivateAVFObjC::audioTrackDidChangeEnabled(TrackID trackId, bool enabled)
 {
-    auto trackId = track.id();
+    assertIsCurrent(m_dispatcher);
 
     m_trackSelectedValues[trackId] = enabled;
 
@@ -523,12 +547,19 @@ void SourceBufferPrivateAVFObjC::trackDidChangeEnabled(AudioTrackPrivate& track,
     // FIXME: check if error has been set here.
     m_trackIdentifiers.emplace(trackId, trackIdentifier);
     protectedRenderer()->notifyTrackNeedsReenqueuing(trackIdentifier, [weakThis = ThreadSafeWeakPtr { *this }, trackId](TrackIdentifier, const MediaTime&) {
-        if (RefPtr protectedThis = weakThis.get())
-            protectedThis->reenqueSamples(trackId);
+        RefPtr protectedThis = weakThis.get();
+        if (!protectedThis)
+            return;
+        protectedThis->ensureOnDispatcher([weakThis, trackId] {
+            if (RefPtr protectedThis = weakThis.get())
+                protectedThis->reenqueSamples(trackId);
+        });
     });
 
-    if (RefPtr player = this->player())
-        player->addAudioTrack(trackIdentifier);
+    callOnMainThread([player = this->player(), trackIdentifier] {
+        if (player)
+            player->addAudioTrack(trackIdentifier);
+    });
 }
 
 std::optional<AudioVideoRenderer::TrackIdentifier> SourceBufferPrivateAVFObjC::trackIdentifierFor(TrackID trackId) const
@@ -589,8 +620,10 @@ void SourceBufferPrivateAVFObjC::removeTrackID(TrackID trackID)
         m_trackIdentifiers.erase(trackID);
 
         if (m_audioTracks.contains(trackID)) {
-            if (RefPtr player = this->player())
-                player->removeAudioTrack(*trackIdentifier);
+            callOnMainThread([player = this->player(), trackIdentifier] {
+                if (player)
+                    player->removeAudioTrack(*trackIdentifier);
+            });
         }
     }
 }
@@ -669,8 +702,13 @@ void SourceBufferPrivateAVFObjC::notifyClientWhenReadyForMoreSamples(TrackID tra
 {
     if (auto trackIdentifier = trackIdentifierFor(trackId)) {
         protectedRenderer()->requestMediaDataWhenReady(*trackIdentifier, [weakThis = ThreadSafeWeakPtr { *this }, trackId](auto) {
-            if (RefPtr protectedThis = weakThis.get())
-                protectedThis->didBecomeReadyForMoreSamples(trackId);
+            RefPtr protectedThis = weakThis.get();
+            if (!protectedThis)
+                return;
+            protectedThis->ensureOnDispatcher([weakThis, trackId] {
+                if (RefPtr protectedThis = weakThis.get())
+                    protectedThis->didBecomeReadyForMoreSamples(trackId);
+            });
         });
     }
 }

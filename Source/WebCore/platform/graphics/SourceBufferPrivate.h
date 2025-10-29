@@ -111,12 +111,14 @@ public:
     WEBCORE_EXPORT virtual bool evictCodedFrames(uint64_t newDataSize, const MediaTime& currentTime);
     WEBCORE_EXPORT virtual void asyncEvictCodedFrames(uint64_t newDataSize, const MediaTime& currentTime);
     WEBCORE_EXPORT virtual size_t platformEvictionThreshold() const;
-    WEBCORE_EXPORT virtual uint64_t totalTrackBufferSizeInBytes() const;
+    WEBCORE_EXPORT uint64_t contentSize() const;
     WEBCORE_EXPORT virtual void resetTimestampOffsetInTrackBuffers();
     virtual void startChangingType() { m_pendingInitializationSegmentForChangeType = true; }
-    virtual void setTimestampOffset(const MediaTime& timestampOffset) { m_timestampOffset = timestampOffset; }
-    virtual void setAppendWindowStart(const MediaTime& appendWindowStart) { m_appendWindowStart = appendWindowStart;}
-    virtual void setAppendWindowEnd(const MediaTime& appendWindowEnd) { m_appendWindowEnd = appendWindowEnd; }
+    WEBCORE_EXPORT virtual void setTimestampOffset(const MediaTime&);
+    WEBCORE_EXPORT MediaTime timestampOffset() const;
+    virtual void setAppendWindowStart(const MediaTime&);
+    virtual void setAppendWindowEnd(const MediaTime&);
+    std::pair<MediaTime, MediaTime> appendWindow() const;
 
     using ComputeSeekPromise = MediaTimePromise;
     WEBCORE_EXPORT virtual Ref<ComputeSeekPromise> computeSeekTime(const SeekTarget&);
@@ -125,19 +127,17 @@ public:
 
     WEBCORE_EXPORT void setClient(SourceBufferPrivateClient&);
 
-    void setMediaSourceDuration(const MediaTime& duration) { m_mediaSourceDuration = duration; }
+    void setMediaSourceDuration(const MediaTime&);
 
-    WEBCORE_EXPORT virtual bool isBufferFullFor(uint64_t requiredSize) const;
-    WEBCORE_EXPORT virtual bool canAppend(uint64_t requiredSize) const;
-    SourceBufferEvictionData evictionData() const { return m_evictionData; }
+    WEBCORE_EXPORT bool isBufferFullFor(uint64_t requiredSize) const;
+    WEBCORE_EXPORT bool canAppend(uint64_t requiredSize) const;
+    WEBCORE_EXPORT SourceBufferEvictionData evictionData() const;
     WEBCORE_EXPORT Vector<PlatformTimeRanges> trackBuffersRanges() const;
 
     // Methods used by MediaSourcePrivate
     bool hasAudio() const { return m_hasAudio; }
     bool hasVideo() const { return m_hasVideo; }
     bool hasReceivedFirstInitializationSegment() const { return m_receivedFirstInitializationSegment; }
-
-    virtual MediaTime timestampOffset() const { return m_timestampOffset; }
 
     virtual size_t platformMaximumBufferSize() const { return 0; }
     virtual Ref<GenericPromise> setMaximumBufferSize(size_t);
@@ -215,7 +215,12 @@ protected:
     ThreadSafeWeakPtr<MediaSourcePrivate> m_mediaSource { nullptr };
     const Ref<WorkQueue> m_dispatcher; // SerialFunctionDispatcher the SourceBufferPrivate/MediaSourcePrivate
 
-    SourceBufferEvictionData m_evictionData;
+    SourceBufferEvictionData m_evictionData WTF_GUARDED_BY_LOCK(m_lock);
+
+    mutable Lock m_lock;
+    // We mirror some members from the base class, as we require them to be atomic.
+    MediaTime m_timestampOffset WTF_GUARDED_BY_LOCK(m_lock);
+    std::atomic<bool> m_isActive { false };
 
 private:
     MediaTime minimumBufferedTime() const;
@@ -232,6 +237,7 @@ private:
     void removeCodedFramesInternal(const MediaTime& start, const MediaTime& end, const MediaTime& currentMediaTime);
     bool evictFrames(uint64_t newDataSize, const MediaTime& currentTime);
     bool hasTooManySamples() const;
+    uint64_t totalTrackBufferSizeInBytes() const;
     void iterateTrackBuffers(NOESCAPE const Function<void(TrackBuffer&)>&);
     void iterateTrackBuffers(NOESCAPE const Function<void(const TrackBuffer&)>&) const;
 
@@ -241,19 +247,18 @@ private:
 
     bool m_hasAudio { false };
     bool m_hasVideo { false };
-    bool m_isActive { false };
 
     ThreadSafeWeakPtr<SourceBufferPrivateClient> m_client;
 
-    StdUnorderedMap<TrackID, UniqueRef<TrackBuffer>> m_trackBufferMap;
-    SourceBufferAppendMode m_appendMode { SourceBufferAppendMode::Segments };
+    StdUnorderedMap<TrackID, UniqueRef<TrackBuffer>> m_trackBufferMap WTF_GUARDED_BY_CAPABILITY(m_dispatcher.get());
+    std::atomic<SourceBufferAppendMode> m_appendMode { SourceBufferAppendMode::Segments };
 
-    Ref<OperationPromise> m_currentSourceBufferOperation { OperationPromise::createAndResolve() };
+    Ref<OperationPromise> m_currentSourceBufferOperation { OperationPromise::createAndResolve() }; // Accessed on SourceBuffer's thread.
 
     bool m_shouldGenerateTimestamps { false };
     bool m_receivedFirstInitializationSegment { false };
     bool m_pendingInitializationSegmentForChangeType { false };
-    size_t m_abortCount { 0 };
+    std::atomic<size_t> m_abortCount { 0 };
 
     void processPendingMediaSamples();
     bool processMediaSample(SourceBufferPrivateClient&, Ref<MediaSample>&&);
@@ -268,17 +273,17 @@ private:
     SamplesVector m_pendingSamples;
     Ref<MediaPromise> m_currentAppendProcessing { MediaPromise::createAndResolve() };
 
-    MediaTime m_timestampOffset;
-    MediaTime m_appendWindowStart { MediaTime::zeroTime() };
-    MediaTime m_appendWindowEnd { MediaTime::positiveInfiniteTime() };
+    MediaTime m_appendWindowStart WTF_GUARDED_BY_LOCK(m_lock) { MediaTime::zeroTime() };
+    MediaTime m_appendWindowEnd WTF_GUARDED_BY_LOCK(m_lock) { MediaTime::positiveInfiniteTime() };
     MediaTime m_highestPresentationTimestamp;
-    MediaTime m_mediaSourceDuration { MediaTime::invalidTime() };
+    MediaTime m_mediaSourceDuration WTF_GUARDED_BY_LOCK(m_lock) { MediaTime::invalidTime() };
 
     MediaTime m_groupStartTimestamp { MediaTime::invalidTime() };
     MediaTime m_groupEndTimestamp { MediaTime::zeroTime() };
 
     bool m_isMediaSourceEnded { false };
     std::optional<InitializationSegment> m_lastInitializationSegment;
+    std::atomic<size_t> m_maximumBufferSize { 0 };
 };
 
 } // namespace WebCore

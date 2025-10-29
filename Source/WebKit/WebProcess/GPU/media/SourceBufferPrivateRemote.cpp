@@ -153,15 +153,10 @@ void SourceBufferPrivateRemote::removedFromMediaSource()
     });
 }
 
-bool SourceBufferPrivateRemote::isActive() const
-{
-    return m_isActive;
-}
-
 void SourceBufferPrivateRemote::setActive(bool active)
 {
     // Called from the SourceBuffer's dispatcher
-    m_isActive = true;
+    SourceBufferPrivate::setActive(active);
     ensureWeakOnDispatcher([active](auto& buffer) {
         auto mediaSource = buffer.m_mediaSource.get();
         if (!mediaSource)
@@ -319,19 +314,10 @@ void SourceBufferPrivateRemote::startChangingType()
     });
 }
 
-MediaTime SourceBufferPrivateRemote::timestampOffset() const
-{
-    Locker locker { m_lock };
-    return m_timestampOffset;
-}
-
 void SourceBufferPrivateRemote::setTimestampOffset(const MediaTime& timestampOffset)
 {
     // Called from the SourceBuffer's dispatcher
-    {
-        Locker locker { m_lock };
-        m_timestampOffset = timestampOffset;
-    }
+    SourceBufferPrivate::setTimestampOffset(timestampOffset);
     ensureWeakOnDispatcher([timestampOffset](auto& buffer) {
         buffer.sendToProxy(Messages::RemoteSourceBufferProxy::SetTimestampOffset(timestampOffset));
     });
@@ -549,11 +535,6 @@ SourceBufferPrivateClient::InitializationSegment SourceBufferPrivateRemote::Mess
     return segment;
 }
 
-uint64_t SourceBufferPrivateRemote::totalTrackBufferSizeInBytes() const
-{
-    return m_evictionData.contentSize;
-}
-
 void SourceBufferPrivateRemote::memoryPressure(const MediaTime& currentTime)
 {
     ensureOnDispatcher([protectedThis = Ref { *this }, this, currentTime]() mutable {
@@ -589,22 +570,6 @@ void SourceBufferPrivateRemote::setMaximumQueueDepthForTrackID(TrackID trackID, 
 
         sendToProxy(Messages::RemoteSourceBufferProxy::SetMaximumQueueDepthForTrackID(trackID, depth));
     });
-}
-
-bool SourceBufferPrivateRemote::isBufferFullFor(uint64_t requiredSize) const
-{
-    Locker locker { m_lock };
-
-    ALWAYS_LOG(LOGIDENTIFIER, "requiredSize:", requiredSize, " evictionData:", m_evictionData);
-
-    return SourceBufferPrivate::isBufferFullFor(requiredSize);
-}
-
-bool SourceBufferPrivateRemote::canAppend(uint64_t requiredSize) const
-{
-    Locker locker { m_lock };
-
-    return SourceBufferPrivate::canAppend(requiredSize);
 }
 
 RefPtr<MediaPlayerPrivateRemote> SourceBufferPrivateRemote::player() const
