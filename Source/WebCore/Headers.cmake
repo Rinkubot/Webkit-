@@ -3563,6 +3563,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     svg/properties/SVGPropertyOwner.h
     svg/properties/SVGPropertyTraits.h
 
+    testing/MockChromeClient.h
     testing/MockContentFilter.h
     testing/MockContentFilterManager.h
     testing/MockContentFilterSettings.h

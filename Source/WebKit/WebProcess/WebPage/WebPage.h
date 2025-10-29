@@ -137,6 +137,12 @@ OBJC_CLASS PDFSelection;
 OBJC_CLASS WKAccessibilityWebPageObject;
 #endif
 
+#if ENABLE(ASYNC_SCROLLING)
+#include "MonotonicObjectIdentifier.h"
+#endif
+
+#include "WebChromeClient.h"
+
 #define ENABLE_VIEWPORT_RESIZING PLATFORM(IOS_FAMILY)
 
 namespace WTF {
@@ -2100,6 +2106,9 @@ public:
     RefPtr<WebCore::ShareableBitmap> shareableBitmapSnapshotForNode(WebCore::Node&);
 
     void paintRemoteFrameContents(WebCore::FrameIdentifier, const WebCore::IntRect&, WebCore::GraphicsContext&);
+
+    WebChromeClient& chromeClient();
+    const WebChromeClient& chromeClient() const;
 
 private:
     WebPage(WebCore::PageIdentifier, WebPageCreationParameters&&);

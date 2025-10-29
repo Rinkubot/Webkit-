@@ -52,6 +52,26 @@ public:
 
     WebView* webView() const { return m_webView; }
 
+    bool isHardwareKeyboardAttached() const override { return m_isAttached; }
+
+    void startHardwareKeyboardAttachmentNotifications(HardwareKeyboardAttachmentCallback&& cb) override
+    {
+        if ((m_callback = WTFMove(cb)))
+            m_callback(m_isAttached);
+    }
+
+    void stopHardwareKeyboardAttachmentNotifications() override { m_callback = nullptr; }
+
+    void didUpdateHardwareKeyboardAttachment(bool attached)
+    {
+        if (m_isAttached == attached)
+            return;
+
+        m_isAttached = attached;
+        if (m_callback)
+            m_callback(attached);
+    }
+
 private:
     void chromeDestroyed() final;
 
@@ -260,6 +280,13 @@ private:
 #if ENABLE(VIDEO_PRESENTATION_MODE)
     bool m_mockVideoPresentationModeEnabled { false };
 #endif
+
+#if PLATFORM(IOS_FAMILY)
+    bool m_isAttached { false };
+#else
+    bool m_isAttached { true };
+#endif
+    HardwareKeyboardAttachmentCallback m_callback;
 
     __weak WebView *m_webView;
 };

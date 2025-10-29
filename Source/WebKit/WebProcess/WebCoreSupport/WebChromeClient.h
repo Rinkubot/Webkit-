@@ -67,6 +67,26 @@ public:
     void relayAccessibilityNotification(String&&, RetainPtr<NSData>&&) const final;
 #endif
 
+    bool isHardwareKeyboardAttached() const override { return m_isAttached; }
+
+    void startHardwareKeyboardAttachmentNotifications(HardwareKeyboardAttachmentCallback&& cb) override
+    {
+        if ((m_callback = WTFMove(cb)))
+            m_callback(m_isAttached);
+    }
+
+    void stopHardwareKeyboardAttachmentNotifications() override { m_callback = nullptr; }
+
+    void didUpdateHardwareKeyboardAttachment(bool attached)
+    {
+        if (m_isAttached == attached)
+            return;
+
+        m_isAttached = attached;
+        if (m_callback)
+            m_callback(attached);
+    }
+
 private:
     bool isWebChromeClient() const final { return true; }
     void chromeDestroyed() final;
@@ -419,7 +439,7 @@ private:
     void handleSelectionServiceClick(WebCore::FrameIdentifier, WebCore::FrameSelection&, const Vector<String>& telephoneNumbers, const WebCore::IntPoint&) final;
     bool hasRelevantSelectionServices(bool isTextOnly) const final;
     void handleImageServiceClick(WebCore::FrameIdentifier, const WebCore::IntPoint&, WebCore::Image&, WebCore::HTMLImageElement&) final;
-    void handlePDFServiceClick(WebCore::FrameIdentifier, const WebCore::IntPoint&, WebCore::HTMLAttachmentElement&);
+    void handlePDFServiceClick(WebCore::FrameIdentifier, const WebCore::IntPoint&, WebCore::HTMLAttachmentElement&) override;
 #endif
 
     bool shouldDispatchFakeMouseMoveEvents() const final;
@@ -518,7 +538,7 @@ private:
 
     void requestCookieConsent(CompletionHandler<void(WebCore::CookieConsentDecisionResult)>&&) final;
     
-    bool isUsingUISideCompositing() const;
+    bool isUsingUISideCompositing() const override;
 
     bool isInStableState() const final;
 
@@ -545,7 +565,7 @@ private:
 
     void addDestinationTextAnimationForActiveWritingToolsSession(const WTF::UUID& sourceAnimationUUID, const WTF::UUID& destinationAnimationUUID, const std::optional<WebCore::CharacterRange>&, const String&) final;
 
-    void saveSnapshotOfTextPlaceholderForAnimation(const WebCore::SimpleRange&);
+    void saveSnapshotOfTextPlaceholderForAnimation(const WebCore::SimpleRange&) override;
 
     void clearAnimationsForActiveWritingToolsSession() final;
 #endif
@@ -578,6 +598,13 @@ private:
 
     mutable bool m_cachedMainFrameHasHorizontalScrollbar { false };
     mutable bool m_cachedMainFrameHasVerticalScrollbar { false };
+
+#if PLATFORM(IOS_FAMILY)
+    bool m_isAttached { false };
+#else
+    bool m_isAttached { true };
+#endif
+    HardwareKeyboardAttachmentCallback m_callback;
 
     WeakPtr<WebPage> m_page;
 };

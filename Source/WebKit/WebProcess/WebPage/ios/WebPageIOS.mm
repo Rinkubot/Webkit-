@@ -5735,6 +5735,9 @@ void WebPage::hardwareKeyboardAvailabilityChanged(HardwareKeyboardState state)
     m_keyboardIsAttached = state.isAttached;
     setHardwareKeyboardState(state);
 
+    // Notify Hardware Keyboard attachment state WebCore via ChromeClient
+    chromeClient().didUpdateHardwareKeyboardAttachment(m_keyboardIsAttached);
+
     if (RefPtr focusedFrame = m_page->focusController().focusedLocalFrame())
         focusedFrame->eventHandler().capsLockStateMayHaveChanged();
 }
