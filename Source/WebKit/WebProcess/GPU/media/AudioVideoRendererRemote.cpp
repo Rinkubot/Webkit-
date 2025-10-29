@@ -76,7 +76,7 @@ WorkQueue& AudioVideoRendererRemote::queueSingleton()
     return workQueue.get();
 }
 
-Ref<AudioVideoRendererRemote> AudioVideoRendererRemote::create(LoggerHelper* loggerHelper, HTMLMediaElementIdentifier mediaElementIdentifier, MediaPlayerIdentifier playerIdentifier, GPUProcessConnection& connection)
+Ref<AudioVideoRendererRemote> AudioVideoRendererRemote::create(LoggerHelper* loggerHelper, HTMLMediaElementIdentifier mediaElementIdentifier, MediaPlayerIdentifier playerIdentifier, GPUProcessauto& connection)
 {
     assertIsMainThread();
 
@@ -84,7 +84,7 @@ Ref<AudioVideoRendererRemote> AudioVideoRendererRemote::create(LoggerHelper* log
     return adoptRef(*new AudioVideoRendererRemote(loggerHelper, connection, mediaElementIdentifier, playerIdentifier, identifier));
 }
 
-AudioVideoRendererRemote::AudioVideoRendererRemote(LoggerHelper* loggerHelper, GPUProcessConnection& connection, HTMLMediaElementIdentifier mediaElementIdentifier, MediaPlayerIdentifier playerIdentifier, RemoteAudioVideoRendererIdentifier identifier)
+AudioVideoRendererRemote::AudioVideoRendererRemote(LoggerHelper* loggerHelper, GPUProcessauto& connection, HTMLMediaElementIdentifier mediaElementIdentifier, MediaPlayerIdentifier playerIdentifier, RemoteAudioVideoRendererIdentifier identifier)
     : m_gpuProcessConnection(connection)
     , m_receiver(MessageReceiver::create(*this))
     , m_identifier(identifier)
@@ -117,8 +117,10 @@ AudioVideoRendererRemote::~AudioVideoRendererRemote()
 #endif
 
     if (RefPtr gpuProcessConnection = m_gpuProcessConnection.get(); gpuProcessConnection && !m_shutdown) {
-        gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::Shutdown(m_identifier), 0);
-        gpuProcessConnection->connection().removeWorkQueueMessageReceiver(Messages::AudioVideoRendererRemoteMessageReceiver::messageReceiverName(), m_identifier.toUInt64());
+        ensureOnDispatcher([gpuProcessConnection, identifier = m_identifier] {
+            gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::Shutdown(identifier), 0);
+            gpuProcessConnection->connection().removeWorkQueueMessageReceiver(Messages::AudioVideoRendererRemoteMessageReceiver::messageReceiverName(), identifier.toUInt64());
+        });
     }
 
     for (auto& request : std::exchange(m_layerHostingContextRequests, { }))
@@ -127,161 +129,137 @@ AudioVideoRendererRemote::~AudioVideoRendererRemote()
 
 void AudioVideoRendererRemote::setVolume(float volume)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::SetVolume(m_identifier, volume), 0);
+    ensureOnDispatcherWithConnection([this, volume](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::SetVolume(m_identifier, volume), 0);
+    });
 }
 
 void AudioVideoRendererRemote::setMuted(bool muted)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::SetMuted(m_identifier, muted), 0);
+    ensureOnDispatcherWithConnection(this, muted](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::SetMuted(protectedThis->m_identifier, muted), 0);
+    });
 }
 
 void AudioVideoRendererRemote::setPreservesPitchAndCorrectionAlgorithm(bool preservesPitch, std::optional<PitchCorrectionAlgorithm> algorithm)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::SetPreservesPitchAndCorrectionAlgorithm(m_identifier, preservesPitch, algorithm), 0);
+    ensureOnDispatcherWithConnection([this, preservesPitch, algorithm = WTFMove(algorithm)](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::SetPreservesPitchAndCorrectionAlgorithm(m_identifier, preservesPitch, algorithm), 0);
+    });
 }
 
 #if HAVE(AUDIO_OUTPUT_DEVICE_UNIQUE_ID)
 void AudioVideoRendererRemote::setOutputDeviceId(const String& deviceId)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::SetOutputDeviceId(m_identifier, deviceId), 0);
+    ensureOnDispatcherWithConnection([this, deviceId = deviceId.isolatedCopy()](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::SetOutputDeviceId(m_identifier, deviceId), 0);
+    });
 }
 #endif
 
 void AudioVideoRendererRemote::setIsVisible(bool visible)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::SetIsVisible(m_identifier, visible), 0);
+    ensureOnDispatcherWithConnection([this, visible](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::SetIsVisible(m_identifier, visible), 0);
+    });
 }
 
 void AudioVideoRendererRemote::setPresentationSize(const IntSize& size)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::SetPresentationSize(m_identifier, size), 0);
+    ensureOnDispatcherWithConnection([this, size](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::SetPresentationSize(protectedThis->m_identifier, size), 0);
+    });
 }
 
 void AudioVideoRendererRemote::setShouldMaintainAspectRatio(bool maintain)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::SetShouldMaintainAspectRatio(m_identifier, maintain), 0);
+    ensureOnDispatcherWithConnection([this, maintain](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::SetShouldMaintainAspectRatio(protectedThis->m_identifier, maintain), 0);
+    });
 }
 
 void AudioVideoRendererRemote::renderingCanBeAcceleratedChanged(bool acceleratedRendering)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::RenderingCanBeAcceleratedChanged(m_identifier, acceleratedRendering), 0);
+    ensureOnDispatcherWithConnection([this, preservesPitch, acceleratedRendering](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::RenderingCanBeAcceleratedChanged(protectedThis->m_identifier, acceleratedRendering), 0);
+    });
 }
 
 void AudioVideoRendererRemote::contentBoxRectChanged(const LayoutRect& rect)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::ContentBoxRectChanged(m_identifier, rect), 0);
+    ensureOnDispatcherWithConnection([this, rect](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::ContentBoxRectChanged(protectedThis->m_identifier, rect), 0);
+    });
 }
 
 void AudioVideoRendererRemote::notifyFirstFrameAvailable(Function<void()>&& callback)
 {
-    m_firstFrameAvailableCallback = WTFMove(callback);
+    ensureOnDispatcherWithConnection([this, callback = WTFMove(callback)](auto&) mutable {
+        m_firstFrameAvailableCallback = WTFMove(callback);
+    });
 }
 
 void AudioVideoRendererRemote::notifyWhenHasAvailableVideoFrame(Function<void(const MediaTime&, double)>&& callback)
 {
-    m_hasAvailableVideoFrameCallback = WTFMove(callback);
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::NotifyWhenHasAvailableVideoFrame(m_identifier, !!m_hasAvailableVideoFrameCallback), 0);
+    ensureOnDispatcherWithConnection(this, callback = WTFMove(callback)](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::NotifyWhenHasAvailableVideoFrame(m_identifier, !!m_hasAvailableVideoFrameCallback), 0);
+    });
 }
 
 void AudioVideoRendererRemote::notifyWhenRequiresFlushToResume(Function<void()>&& callback)
 {
-    m_notifyWhenRequiresFlushToResumeCallback = WTFMove(callback);
+    ensureOnDispatcherWithConnection(this, callback = WTFMove(callback)](auto&) mutable {
+        m_notifyWhenRequiresFlushToResumeCallback = WTFMove(callback);
+    });
 }
 
 void AudioVideoRendererRemote::notifyRenderingModeChanged(Function<void()>&& callback)
 {
-    m_renderingModeChangedCallback = WTFMove(callback);
+    ensureOnDispatcherWithConnection(this, callback = WTFMove(callback)](auto&) mutable {
+        m_renderingModeChangedCallback = WTFMove(callback);
+    });
 }
 
 void AudioVideoRendererRemote::expectMinimumUpcomingPresentationTime(const MediaTime& minimum)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::ExpectMinimumUpcomingPresentationTime(m_identifier, minimum), 0);
+    ensureOnDispatcherWithConnection(this, minimum](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::ExpectMinimumUpcomingPresentationTime(m_identifier, minimum), 0);
+    });
 }
 
 void AudioVideoRendererRemote::notifySizeChanged(Function<void(const MediaTime&, FloatSize)>&& callback)
 {
-    m_sizeChangedCallback = WTFMove(callback);
+    ensureOnDispatcherWithConnection(this, callback = WTFMove(callback)](auto&) mutable {
+        m_sizeChangedCallback = WTFMove(callback);
+    });
 }
 
 void AudioVideoRendererRemote::setShouldDisableHDR(bool disable)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::SetShouldDisableHDR(m_identifier, disable), 0);
+    ensureOnDispatcherWithConnection(this, disable](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::SetShouldDisableHDR(m_identifier, disable), 0);
+    });
 }
 
 void AudioVideoRendererRemote::setPlatformDynamicRangeLimit(const PlatformDynamicRangeLimit& limit)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::SetPlatformDynamicRangeLimit(m_identifier, limit), 0);
+    ensureOnDispatcherWithConnection(this, limit](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::SetPlatformDynamicRangeLimit(m_identifier, limit), 0);
+    });
 }
 
 void AudioVideoRendererRemote::setResourceOwner(const ProcessIdentity& processIdentity)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::SetResourceOwner(m_identifier, ProcessIdentity { processIdentity }), 0);
+    ensureOnDispatcherWithConnection(this, processIdentify = WTFMove(processIdentity)](auto& connection) mutable {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::SetResourceOwner(m_identifier, WTFMove(processIdentity)), 0);
+    });
 }
 
 void AudioVideoRendererRemote::flushAndRemoveImage()
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::FlushAndRemoveImage(m_identifier), 0);
+    ensureOnDispatcherWithConnection(this](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::FlushAndRemoveImage(m_identifier), 0);
+    });
 }
 
 RefPtr<VideoFrame> AudioVideoRendererRemote::currentVideoFrame() const
@@ -290,14 +268,18 @@ RefPtr<VideoFrame> AudioVideoRendererRemote::currentVideoFrame() const
     if (!isGPURunning() || !gpuProcessConnection)
         return nullptr;
 
-    auto sendResult = gpuProcessConnection->connection().sendSync(Messages::RemoteAudioVideoRendererProxyManager::CurrentVideoFrame(m_identifier), 0);
-    if (!sendResult.succeeded())
-        return nullptr;
+    RefPtr<VideoFrame> videoFrame;
+    callOnMainRunLoopAndWait([&] {
+        auto sendResult = gpuProcessConnection->connection().sendSync(Messages::RemoteAudioVideoRendererProxyManager::CurrentVideoFrame(m_identifier), 0);
+        if (!sendResult.succeeded())
+            return;
 
-    auto [result] = sendResult.takeReply();
-    if (result)
-        return RemoteVideoFrameProxy::create(gpuProcessConnection->connection(), gpuProcessConnection->protectedVideoFrameObjectHeapProxy(), WTFMove(*result));
-    return nullptr;
+        auto [result] = sendResult.takeReply();
+        if (!result)
+            return;
+        videoFrame = RemoteVideoFrameProxy::create(gpuProcessConnection->connection(), gpuProcessConnection->protectedVideoFrameObjectHeapProxy(), WTFMove(*result));
+    });
+    return videoFrame;
 }
 
 void AudioVideoRendererRemote::paintCurrentVideoFrameInContext(GraphicsContext& context, const FloatRect& rect)
@@ -327,12 +309,14 @@ RefPtr<NativeImage> AudioVideoRendererRemote::currentNativeImage() const
 
 std::optional<VideoPlaybackQualityMetrics> AudioVideoRendererRemote::videoPlaybackQualityMetrics()
 {
+    Locker locker { m_lock };
     return m_state.videoPlaybackQualityMetrics;
 }
 
 PlatformLayer* AudioVideoRendererRemote::platformVideoLayer() const
 {
 #if PLATFORM(COCOA)
+    Locker locker { m_lock };
     if (!m_videoLayer && m_layerHostingContext.contextID) {
         auto expandedVideoLayerSize = expandedIntSize(videoLayerSize());
         m_videoLayer = createVideoLayerRemote(const_cast<AudioVideoRendererRemote&>(*this), m_layerHostingContext.contextID, WebCore::MediaPlayer::VideoGravity::ResizeAspect, expandedVideoLayerSize);
@@ -348,121 +332,118 @@ PlatformLayer* AudioVideoRendererRemote::platformVideoLayer() const
 void AudioVideoRendererRemote::setVideoFullscreenLayer(PlatformLayer* videoFullscreenLayer, WTF::Function<void()>&& completionHandler)
 {
 #if PLATFORM(COCOA)
+    Locker locker { m_lock };
     m_videoLayerManager->setVideoFullscreenLayer(videoFullscreenLayer, WTFMove(completionHandler), nullptr);
 #endif
 }
 
 void AudioVideoRendererRemote::setVideoFullscreenFrame(const FloatRect& frame)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::FlushAndRemoveImage(m_identifier), 0);
-
+    ensureOnDispatcherWithConnection([this, frame](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::SetVideoFullscreenFrame(m_identifier, frame), 0);
+    });
 }
 
 void AudioVideoRendererRemote::isInFullscreenOrPictureInPictureChanged(bool inFullscreen)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::IsInFullscreenOrPictureInPictureChanged(m_identifier, inFullscreen), 0);
+    ensureOnDispatcherWithConnection([this, inFullscreen](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::IsInFullscreenOrPictureInPictureChanged(m_identifier, inFullscreen), 0);
+    });
 }
 #endif
 
 void AudioVideoRendererRemote::play(std::optional<MonotonicTime> hostTime)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    m_state.paused = false;
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::Play(m_identifier, hostTime), 0);
+    {
+        Locker locker { m_lock };
+        m_state.paused = false;
+    }
+    ensureOnDispatcherWithConnection([this, hostTime](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::Play(m_identifier, hostTime), 0);
+    });
 }
 
 void AudioVideoRendererRemote::pause(std::optional<MonotonicTime> hostTime)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    m_state.paused = true;
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::Pause(m_identifier, hostTime), 0);
+    {
+        Locker locker { m_lock };
+        m_state.paused = true;
+    }
+    ensureOnDispatcherWithConnection([this, hostTime](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::Pause(m_identifier, hostTime), 0);
+    });
 }
 
 bool AudioVideoRendererRemote::paused() const
 {
+    Locker locker { m_lock };
     return m_state.paused;
 }
 
 void AudioVideoRendererRemote::setRate(double rate)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::SetRate(m_identifier, rate), 0);
+    ensureOnDispatcherWithConnection([this, rate](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::SetRate(m_identifier, rate), 0);
+    });
 }
 
 double AudioVideoRendererRemote::effectiveRate() const
 {
+    Locker locker { m_lock };
     return m_state.effectiveRate;
 }
 
 void AudioVideoRendererRemote::stall()
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    m_state.effectiveRate = 0;
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::Stall(m_identifier), 0);
+    {
+        Locker locker { m_lock };
+        m_state.effectiveRate = 0;
+    }
+    ensureOnDispatcherWithConnection([this](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::Stall(m_identifier), 0);
+    });
 }
 
 void AudioVideoRendererRemote::prepareToSeek()
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::PrepareToSeek(m_identifier), 0);
+    ensureOnDispatcherWithConnection([this](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::PrepareToSeek(m_identifier), 0);
+    });
 }
 
 Ref<MediaTimePromise> AudioVideoRendererRemote::seekTo(const MediaTime& time)
 {
-    return invokeAsync(RunLoop::mainSingleton(), [protectedThis = Ref { *this }, this, time] {
+    {
+        Locker locker { m_lock };
+        m_state.currentTime = time;
+    }
+    return invokeAsync(workQueueSingleton(), [protectedThis = Ref { *this }, this, time] {
         RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
         if (!isGPURunning() || !gpuProcessConnection)
             return MediaTimePromise::createAndReject(PlatformMediaError::Cancelled);
 
-        m_state.currentTime = time;
         return gpuProcessConnection->connection().sendWithPromisedReply<MediaPromiseConverter>(Messages::RemoteAudioVideoRendererProxyManager::SeekTo(m_identifier, time), 0);
     });
 }
 
 bool AudioVideoRendererRemote::seeking() const
 {
+    Locker locker { m_lock }l
     return m_state.seeking;
 }
 
 void AudioVideoRendererRemote::setPreferences(VideoRendererPreferences preferences)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::SetPreferences(m_identifier, preferences), 0);
+    ensureOnDispatcherWithConnection([this, preferences](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::SetPreferences(m_identifier, preferences), 0);
+    });
 }
 
 void AudioVideoRendererRemote::setHasProtectedVideoContent(bool isProtected)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::SetHasProtectedVideoContent(m_identifier, isProtected), 0);
+    ensureOnDispatcherWithConnection([this, isProtected](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::SetHasProtectedVideoContent(m_identifier, isProtected), 0);
+    });
 }
 
 AudioVideoRendererRemote::TrackIdentifier AudioVideoRendererRemote::addTrack(TrackType type)
@@ -485,147 +466,139 @@ AudioVideoRendererRemote::TrackIdentifier AudioVideoRendererRemote::addTrack(Tra
 
 void AudioVideoRendererRemote::removeTrack(TrackIdentifier trackIdentifier)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::RemoveTrack(m_identifier, trackIdentifier), 0);
+    ensureOnDispatcherWithConnection([this, trackIdentifier](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::RemoveTrack(m_identifier, trackIdentifier), 0);
+    });
 }
 
 void AudioVideoRendererRemote::enqueueSample(TrackIdentifier trackIdentifier, Ref<MediaSample>&& sample, std::optional<MediaTime> expectedMinimum)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::EnqueueSample(m_identifier, trackIdentifier, MediaSamplesBlock::fromMediaSample(sample), expectedMinimum), 0);
-    if (auto it = m_requestMediaDataWhenReadyData.find(trackIdentifier); it != m_requestMediaDataWhenReadyData.end())
-        it->value.pendingSamples++;
+    ensureOnDispatcherWithConnection([this](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::EnqueueSample(m_identifier, trackIdentifier, MediaSamplesBlock::fromMediaSample(sample), expectedMinimum), 0);
+        if (auto it = m_requestMediaDataWhenReadyData.find(trackIdentifier); it != m_requestMediaDataWhenReadyData.end())
+            it->value.pendingSamples++;
+    });
 }
 
 bool AudioVideoRendererRemote::isReadyForMoreSamples(TrackIdentifier trackIdentifier)
 {
+    // TODO sync
     auto it = m_requestMediaDataWhenReadyData.find(trackIdentifier);
     return it != m_requestMediaDataWhenReadyData.end() && it->value.readyForMoreData();
 }
 
 void AudioVideoRendererRemote::requestMediaDataWhenReady(TrackIdentifier trackIdentifier, Function<void(TrackIdentifier)>&& callback)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-    if (auto it = m_requestMediaDataWhenReadyData.find(trackIdentifier); it != m_requestMediaDataWhenReadyData.end())
-        it->value.callback = WTFMove(callback);
-    else {
-        RequestMediaDataWhenReadyData data { .callback = WTFMove(callback) };
-        m_requestMediaDataWhenReadyData.set(trackIdentifier, WTFMove(data));
-    }
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::RequestMediaDataWhenReady(m_identifier, trackIdentifier), 0);
+    ensureOnDispatcherWithConnection([this, trackIdentifier, callback = WTFMove(callback)](auto& connection) mutable {
+        if (auto it = m_requestMediaDataWhenReadyData.find(trackIdentifier); it != m_requestMediaDataWhenReadyData.end())
+            it->value.callback = WTFMove(callback);
+        else {
+            RequestMediaDataWhenReadyData data { .callback = WTFMove(callback) };
+            m_requestMediaDataWhenReadyData.set(trackIdentifier, WTFMove(data));
+        }
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::RequestMediaDataWhenReady(m_identifier, trackIdentifier), 0);
+    });
 }
 
 void AudioVideoRendererRemote::stopRequestingMediaData(TrackIdentifier trackIdentifier)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-    if (auto it = m_requestMediaDataWhenReadyData.find(trackIdentifier); it != m_requestMediaDataWhenReadyData.end())
-        it->value.callback = nullptr;
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::StopRequestingMediaData(m_identifier, trackIdentifier), 0);
+    ensureOnDispatcherWithConnection([this, trackIdentifier](auto& connection) {
+        if (auto it = m_requestMediaDataWhenReadyData.find(trackIdentifier); it != m_requestMediaDataWhenReadyData.end())
+            it->value.callback = nullptr;
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::StopRequestingMediaData(m_identifier, trackIdentifier), 0);
+    });
 }
 
 void AudioVideoRendererRemote::notifyTrackNeedsReenqueuing(TrackIdentifier trackIdentifier, Function<void(TrackIdentifier, const MediaTime&)>&& callback)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-    if (callback)
-        m_trackNeedsReenqueuingCallbacks.set(trackIdentifier, WTFMove(callback));
-    else
-        m_trackNeedsReenqueuingCallbacks.remove(trackIdentifier);
+    ensureOnDispatcherWithConnection([this, trackIdentifier, callback = WTFMove(callback)](auto&) mutable {
+        if (callback)
+            m_trackNeedsReenqueuingCallbacks.set(trackIdentifier, WTFMove(callback));
+        else
+            m_trackNeedsReenqueuingCallbacks.remove(trackIdentifier);
+    });
 }
 
 bool AudioVideoRendererRemote::timeIsProgressing() const
 {
+    Locker locker { m_lock };
     return m_state.timeIsProgressing;
 }
 
 void AudioVideoRendererRemote::notifyEffectiveRateChanged(Function<void(double)>&& callback)
 {
-    m_effectiveRateChangedCallback = WTFMove(callback);
+    ensureOnDispatcherWithConnection([this, callback = WTFMove(callback)](auto&) mutable {
+        m_effectiveRateChangedCallback = WTFMove(callback);
+    });
 }
 
 MediaTime AudioVideoRendererRemote::currentTime() const
 {
+    Locker locker { m_lock };
     return m_state.currentTime;
 }
 
 void AudioVideoRendererRemote::notifyTimeReachedAndStall(const MediaTime& time, Function<void(const MediaTime&)>&& callback)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    m_timeReachedAndStallCallback = WTFMove(callback);
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::NotifyTimeReachedAndStall(m_identifier, time), 0);
+    ensureOnDispatcherWithConnection([this, time, callback = WTFMove(callback)](auto& connection) mutable {
+        m_timeReachedAndStallCallback = WTFMove(callback);
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::NotifyTimeReachedAndStall(m_identifier, time), 0);
+    });
 }
 
 void AudioVideoRendererRemote::cancelTimeReachedAction()
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-    m_timeReachedAndStallCallback = { };
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::CancelTimeReachedAction(m_identifier), 0);
+    {
+        Locker locker { m_lock };
+        m_timeReachedAndStallCallback = { };
+    }
+    ensureOnDispatcherWithConnection([this](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::CancelTimeReachedAction(m_identifier), 0);
+    });
 }
 
 void AudioVideoRendererRemote::performTaskAtTime(const MediaTime& time, Function<void(const MediaTime&)>&& callback)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-    m_performTaskAtTimeCallback = WTFMove(callback);
-    m_performTaskAtTime = time;
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::PerformTaskAtTime(m_identifier, time), 0);
+    ensureOnDispatcherWithConnection([this, time, callback = WTFMove(callback)](auto& connection) mutable {
+        m_performTaskAtTimeCallback = WTFMove(callback);
+        m_performTaskAtTime = time;
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::PerformTaskAtTime(m_identifier, time), 0);
+    });
 }
 
 void AudioVideoRendererRemote::flush()
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::Flush(m_identifier), 0);
+    ensureOnDispatcherWithConnection([this](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::Flush(m_identifier), 0);
+    });
 }
 
 void AudioVideoRendererRemote::flushTrack(TrackIdentifier identifier)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::FlushTrack(m_identifier, identifier), 0);
+    ensureOnDispatcherWithConnection([this, identifier](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::FlushTrack(m_identifier, identifier), 0);
+    });
 }
 
 void AudioVideoRendererRemote::applicationWillResignActive()
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::ApplicationWillResignActive(m_identifier), 0);
+    ensureOnDispatcherWithConnection([this](auto& connection) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::ApplicationWillResignActive(m_identifier), 0);
+    });
 }
 
 void AudioVideoRendererRemote::notifyWhenErrorOccurs(Function<void(PlatformMediaError)>&& callback)
 {
-    m_errorCallback = WTFMove(callback);
+    ensureOnDispatcher([this, callback = WTFMove(callback)]() mutable {
+        m_errorCallback = WTFMove(callback);
+    });
 }
 
 void AudioVideoRendererRemote::setSpatialTrackingInfo(bool prefersSpatialAudioExperience , SoundStageSize stage, const String& sceneIdentifier, const String& defaultLabel, const String& label)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
-
-    gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::SetSpatialTrackingInfo(m_identifier, prefersSpatialAudioExperience, stage, sceneIdentifier, defaultLabel, label), 0);
+    ensureOnDispatcherWithConnection([this, prefersSpatialAudioExperience, stage, sceneIdentifier = sceneIdentifier.isolatedCopy(), defaultLabel = defaultLabel.isolatedCopy(), label = label.isolatedCopy()](auto&) {
+        connection.send(Messages::RemoteAudioVideoRendererProxyManager::SetSpatialTrackingInfo(m_identifier, prefersSpatialAudioExperience, stage, sceneIdentifier, defaultLabel, label), 0);
+    });
 }
 
 void AudioVideoRendererRemote::ensureOnDispatcherSync(Function<void()>&& function)
@@ -635,7 +608,20 @@ void AudioVideoRendererRemote::ensureOnDispatcherSync(Function<void()>&& functio
 
 void AudioVideoRendererRemote::ensureOnDispatcher(Function<void()>&& function)
 {
-    ensureOnMainThread(WTFMove(function));
+    ensureOnMainRunLoop(WTFMove(function));
+}
+
+void AudioVideoRendererRemote::ensureOnDispatcherWithConnection(Function<void(Connection&)>&& function)
+{
+    ensureOnDispatcher([weakThis = ThreadSafeWeakPtr { *this }, function = WTFMove(function)]() mutable {
+        RefPtr protectedThis = weakThis.get();
+        if (!protectedThis)
+            return;
+        RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
+        if (!isGPURunning() || !gpuProcessConnection)
+            return;
+        function(gpuProcessConnection->connection());
+    });
 }
 
 #if !RELEASE_LOG_DISABLED
@@ -652,26 +638,36 @@ void AudioVideoRendererRemote::updateCacheState(const RemoteAudioVideoRendererSt
 
 void AudioVideoRendererRemote::requestHostingContext(LayerHostingContextCallback&& completionHandler)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection) {
-        completionHandler({ });
-        return;
-    }
+    ensureOnDispatcher([weakThis = ThreadSafeWeakPtr { *this }, completionHandler = WTFMove(completionHandler)]() mutable {
+        RefPtr protectedThis = weakThis.get();
+        if (!protectedThis) {
+            completionHandler({ });
+            return;
+        }
 
-    if (m_layerHostingContext.contextID) {
-        completionHandler(m_layerHostingContext);
-        return;
-    }
+        // FIXME: should it be called on the main thread???
+        RefPtr gpuProcessConnection = protectedThis->m_gpuProcessConnection.get();
+        if (!protectedThis->isGPURunning() || !gpuProcessConnection) {
+            completionHandler({ });
+            return;
+        }
 
-    m_layerHostingContextRequests.append(WTFMove(completionHandler));
-    gpuProcessConnection->connection().sendWithAsyncReply(Messages::RemoteAudioVideoRendererProxyManager::RequestHostingContext(m_identifier), [weakThis = ThreadSafeWeakPtr { *this }] (WebCore::HostingContext context) {
-        if (RefPtr protectedThis = weakThis.get())
-            protectedThis->setLayerHostingContext(WTFMove(context));
-    }, m_identifier);
+        if (protectedThis->m_layerHostingContext.contextID) {
+            completionHandler(protectedThis->m_layerHostingContext);
+            return;
+        }
+
+        protectedThis->m_layerHostingContextRequests.append(WTFMove(completionHandler));
+        gpuProcessConnection->connection().sendWithAsyncReply(Messages::RemoteAudioVideoRendererProxyManager::RequestHostingContext(protectedThis->m_identifier), [weakThis] (WebCore::HostingContext context) {
+            if (RefPtr protectedThis = weakThis.get())
+                protectedThis->setLayerHostingContext(WTFMove(context));
+        }, 0);
+    });
 }
 
 WebCore::HostingContext AudioVideoRendererRemote::hostingContext() const
 {
+    Locker locker { m_lock };
     return m_layerHostingContext;
 }
 
@@ -701,11 +697,9 @@ bool AudioVideoRendererRemote::inVideoFullscreenOrPictureInPicture() const
 #if ENABLE(ENCRYPTED_MEDIA)
 void AudioVideoRendererRemote::setCDMInstance(CDMInstance* instance)
 {
-    RefPtr gpuProcessConnection = m_gpuProcessConnection.get();
-    if (!isGPURunning() || !gpuProcessConnection)
-        return;
+    if (RefPtr remoteInstance = dynamicDowncast<RemoteCDMInstance>(instance));
 
-    if (RefPtr remoteInstance = dynamicDowncast<RemoteCDMInstance>(instance))
+    ensureOnDispatcherWithConnection([this, identifier = instanc])
         gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::SetCDMInstance(m_identifier, remoteInstance->identifier()), 0);
     else
         gpuProcessConnection->connection().send(Messages::RemoteAudioVideoRendererProxyManager::SetCDMInstance(m_identifier, std::nullopt), 0);
@@ -766,10 +760,12 @@ void AudioVideoRendererRemote::gpuProcessConnectionDidClose(GPUProcessConnection
 {
     ASSERT(m_gpuProcessConnection.get() == &connection);
     m_shutdown = true;
-    connection.connection().send(Messages::RemoteAudioVideoRendererProxyManager::Shutdown(m_identifier), 0);
-    connection.connection().removeWorkQueueMessageReceiver(Messages::AudioVideoRendererRemoteMessageReceiver::messageReceiverName(), m_identifier.toUInt64());
-    if (m_errorCallback)
-        m_errorCallback(PlatformMediaError::IPCError);
+    ensureOnDispatcher([connection = Ref { connection }, identifier = m_identifier, protectedThis = Ref { *this }] {
+        connection.connection().send(Messages::RemoteAudioVideoRendererProxyManager::Shutdown(identifier), 0);
+        connection.connection().removeWorkQueueMessageReceiver(Messages::AudioVideoRendererRemoteMessageReceiver::messageReceiverName(), identifier.toUInt64());
+        if (protectedThis->m_errorCallback)
+            protectedThis->m_errorCallback(PlatformMediaError::IPCError);
+    });
 }
 
 AudioVideoRendererRemote::MessageReceiver::MessageReceiver(AudioVideoRendererRemote& parent)

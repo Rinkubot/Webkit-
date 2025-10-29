@@ -210,8 +210,11 @@ private:
     WTFLogChannel& logChannel() const final;
 #endif
 
+    void setState(RemoteAudioVideoRendererState);
+
     void ensureOnDispatcher(Function<void()>&&);
     void ensureOnDispatcherSync(Function<void()>&&);
+    void ensureOnDispatcherWithConnection(Function<void(Connection&)>&&);
     static WorkQueue& queueSingleton();
     bool isGPURunning() const { return !m_shutdown; }
 
@@ -221,22 +224,23 @@ private:
     const Ref<MessageReceiver> m_receiver;
     const RemoteAudioVideoRendererIdentifier m_identifier;
 
-    bool m_shutdown { false };
+    std::atomic<bool> m_shutdown { false };
 
-    RemoteAudioVideoRendererState m_state;
+    mutable Lock m_lock;
+    RemoteAudioVideoRendererState m_state WTF_GUARDED_BY_LOCK(m_lock);
 
-    Function<void(WebCore::PlatformMediaError)> m_errorCallback;
-    Function<void()> m_firstFrameAvailableCallback;
-    Function<void(const MediaTime&, double)> m_hasAvailableVideoFrameCallback;
-    Function<void()> m_notifyWhenRequiresFlushToResumeCallback;
-    Function<void()> m_renderingModeChangedCallback;
-    Function<void(const MediaTime&, WebCore::FloatSize)> m_sizeChangedCallback;
-    Function<void(const MediaTime&)> m_currentTimeDidChangeCallback;
-    Function<void(double)> m_effectiveRateChangedCallback;
-    Function<void(const MediaTime&)> m_timeReachedAndStallCallback;
-    Function<void(const MediaTime&)> m_performTaskAtTimeCallback;
-    MediaTime m_performTaskAtTime;
-    Function<void(const MediaTime&, WebCore::FloatSize)> m_videoLayerSizeChangedCallback;
+    Function<void(WebCore::PlatformMediaError)> m_errorCallback WTF_GUARDED_BY_CAPABILITY(queueSingleton());
+    Function<void()> m_firstFrameAvailableCallback WTF_GUARDED_BY_CAPABILITY(queueSingleton());
+    Function<void(const MediaTime&, double)> m_hasAvailableVideoFrameCallback WTF_GUARDED_BY_CAPABILITY(queueSingleton());
+    Function<void()> m_notifyWhenRequiresFlushToResumeCallback WTF_GUARDED_BY_CAPABILITY(queueSingleton());
+    Function<void()> m_renderingModeChangedCallback WTF_GUARDED_BY_CAPABILITY(queueSingleton());
+    Function<void(const MediaTime&, WebCore::FloatSize)> m_sizeChangedCallback WTF_GUARDED_BY_CAPABILITY(queueSingleton());
+    Function<void(const MediaTime&)> m_currentTimeDidChangeCallback WTF_GUARDED_BY_CAPABILITY(queueSingleton());
+    Function<void(double)> m_effectiveRateChangedCallback WTF_GUARDED_BY_CAPABILITY(queueSingleton());
+    Function<void(const MediaTime&)> m_timeReachedAndStallCallback WTF_GUARDED_BY_LOCK(m_lock);
+    Function<void(const MediaTime&)> m_performTaskAtTimeCallback WTF_GUARDED_BY_CAPABILITY(queueSingleton());
+    MediaTime m_performTaskAtTime WTF_GUARDED_BY_CAPABILITY(queueSingleton());
+    Function<void(const MediaTime&, WebCore::FloatSize)> m_videoLayerSizeChangedCallback WTF_GUARDED_BY_CAPABILITY(queueSingleton());
 
     static constexpr size_t kMaxPendingSample = 10;
     struct RequestMediaDataWhenReadyData {
@@ -244,15 +248,15 @@ private:
         size_t pendingSamples { kMaxPendingSample };
         Function<void(TrackIdentifier)> callback;
     };
-    HashMap<TrackIdentifier, RequestMediaDataWhenReadyData> m_requestMediaDataWhenReadyData;
-    HashMap<TrackIdentifier, Function<void(TrackIdentifier, const MediaTime&)>> m_trackNeedsReenqueuingCallbacks;
+    HashMap<TrackIdentifier, RequestMediaDataWhenReadyData> m_requestMediaDataWhenReadyData WTF_GUARDED_BY_CAPABILITY(queueSingleton());
+    HashMap<TrackIdentifier, Function<void(TrackIdentifier, const MediaTime&)>> m_trackNeedsReenqueuingCallbacks WTF_GUARDED_BY_CAPABILITY(queueSingleton());
 
     Vector<LayerHostingContextCallback> m_layerHostingContextRequests;
     WebCore::HostingContext m_layerHostingContext;
     WebCore::FloatSize m_naturalSize;
 #if PLATFORM(COCOA)
-    const UniqueRef<WebCore::VideoLayerManager> m_videoLayerManager;
-    mutable PlatformLayerContainer m_videoLayer;
+    const UniqueRef<WebCore::VideoLayerManager> m_videoLayerManager WTF_GUARDED_BY_LOCK(m_lock);
+    mutable PlatformLayerContainer m_videoLayer WTF_GUARDED_BY_LOCK(m_lock);
     WebCore::FloatSize m_videoLayerSize;
 #endif
 #if !RELEASE_LOG_DISABLED
