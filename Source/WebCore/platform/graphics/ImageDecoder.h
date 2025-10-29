@@ -31,6 +31,7 @@
 #include <WebCore/IntPoint.h>
 #include <WebCore/IntSize.h>
 #include <WebCore/PlatformImage.h>
+#include <WebCore/PlatformPixelBuffer.h>
 #include <wtf/Seconds.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/ThreadSafeWeakPtr.h>
@@ -113,6 +114,8 @@ public:
     virtual bool frameHasAlphaAtIndex(size_t) const = 0;
 
     WEBCORE_EXPORT virtual bool fetchFrameMetaDataAtIndex(size_t, SubsamplingLevel, const DecodingOptions&, ImageFrame&) const;
+
+    virtual PlatformPixelBufferPtr frameHDRGainMapAtIndex(size_t, const DecodingOptions&) { return nullptr; }
 
     virtual PlatformImagePtr createFrameImageAtIndex(size_t, SubsamplingLevel = SubsamplingLevel::Default, const DecodingOptions& = DecodingOptions(DecodingMode::Synchronous)) = 0;
 

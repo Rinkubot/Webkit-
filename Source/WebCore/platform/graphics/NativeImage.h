@@ -30,6 +30,7 @@
 #include <WebCore/ImageTypes.h>
 #include <WebCore/PlatformExportMacros.h>
 #include <WebCore/PlatformImage.h>
+#include <WebCore/PlatformPixelBuffer.h>
 #include <WebCore/RenderingResource.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/UniqueRef.h>
@@ -47,13 +48,15 @@ struct ImagePaintingOptions;
 class NativeImage : public ThreadSafeRefCounted<NativeImage> {
     WTF_MAKE_TZONE_ALLOCATED(NativeImage);
 public:
-    static WEBCORE_EXPORT RefPtr<NativeImage> create(PlatformImagePtr&&);
+    WEBCORE_EXPORT static RefPtr<NativeImage> create(PlatformImagePtr&&, PlatformPixelBufferPtr&& = nullptr);
     // Creates a NativeImage that is intended to be drawn once or only few times. Signals the platform to avoid generating any caches for the image.
-    static WEBCORE_EXPORT RefPtr<NativeImage> createTransient(PlatformImagePtr&&);
+    WEBCORE_EXPORT static RefPtr<NativeImage> createTransient(PlatformImagePtr&&);
 
     WEBCORE_EXPORT virtual ~NativeImage();
 
     WEBCORE_EXPORT virtual const PlatformImagePtr& platformImage() const;
+    WEBCORE_EXPORT const PlatformImagePtr& platformImageForDrawing() const;
+    WEBCORE_EXPORT const PlatformPixelBufferPtr& platformHDRGainMap() const;
     WEBCORE_EXPORT virtual IntSize size() const;
     WEBCORE_EXPORT virtual bool hasAlpha() const;
     std::optional<Color> singlePixelSolidColor() const;
@@ -80,11 +83,12 @@ public:
     }
 
 protected:
-    WEBCORE_EXPORT NativeImage(PlatformImagePtr&&);
+    WEBCORE_EXPORT NativeImage(PlatformImagePtr&&, PlatformPixelBufferPtr&& = nullptr);
 
     void computeHeadroom();
 
     mutable PlatformImagePtr m_platformImage;
+    mutable PlatformPixelBufferPtr m_platformHDRGainMap;
     mutable Headroom m_headroom { Headroom::None };
     mutable WeakHashSet<RenderingResourceObserver> m_observers;
     RenderingResourceIdentifier m_renderingResourceIdentifier { RenderingResourceIdentifier::generate() };
