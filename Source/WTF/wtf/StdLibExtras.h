@@ -1058,7 +1058,7 @@ std::strong_ordering compareSpans(std::span<T, TExtent> a, std::span<U, UExtent>
 
 // Returns the index of the first occurrence of |needed| in |haystack| or notFound if not present.
 template<typename T, std::size_t TExtent, typename U, std::size_t UExtent>
-size_t find(std::span<T, TExtent> haystack, std::span<U, UExtent> needle)
+size_t find(std::span<T, TExtent> haystack, std::span<U, UExtent> needle) requires(std::is_same_v<std::remove_const_t<T>, std::remove_const_t<U>> || (!std::is_same_v<std::remove_const_t<T>, char8_t> && !std::is_same_v<std::remove_const_t<U>, char8_t>))
 {
     static_assert(sizeof(T) == 1);
     static_assert(sizeof(T) == sizeof(U));
@@ -1088,7 +1088,7 @@ size_t find(std::span<T, TExtent> haystack, std::span<U, UExtent> needle)
 }
 
 template<typename T, std::size_t TExtent, typename U, std::size_t UExtent>
-size_t contains(std::span<T, TExtent> haystack, std::span<U, UExtent> needle)
+size_t contains(std::span<T, TExtent> haystack, std::span<U, UExtent> needle) requires(std::is_same_v<std::remove_const_t<T>, std::remove_const_t<U>> || (!std::is_same_v<std::remove_const_t<T>, char8_t> && !std::is_same_v<std::remove_const_t<U>, char8_t>))
 {
     static_assert(sizeof(T) == 1);
     static_assert(sizeof(T) == sizeof(U));

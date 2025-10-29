@@ -673,11 +673,11 @@ static void webkit_video_encoder_class_init(WebKitVideoEncoderClass* klass)
             const auto& encodedCaps = self->priv->encodedCaps;
             if (!gst_caps_is_any(encodedCaps.get()) && !gst_caps_is_empty(encodedCaps.get())) [[likely]] {
                 auto structure = gst_caps_get_structure(encodedCaps.get(), 0);
-                auto profile = gstStructureGetString(structure, "profile"_s).toString();
+                auto profile = gstStructureGetString(structure, "profile"_s);
 
-                if (profile.findIgnoringASCIICase("high"_s) != notFound)
+                if (containsIgnoringASCIICase(profile.span(), "high"_spanChar8))
                     gst_preset_load_preset(GST_PRESET(self->priv->encoder.get()), "Profile High");
-                else if (profile.findIgnoringASCIICase("main"_s) != notFound)
+                else if (containsIgnoringASCIICase(profile.span(), "main"_spanChar8))
                     gst_preset_load_preset(GST_PRESET(self->priv->encoder.get()), "Profile Main");
             }
         }, "bitrate"_s, setBitrateKbitPerSec, "key-int-max"_s, [](GstElement* encoder, BitrateMode mode) {

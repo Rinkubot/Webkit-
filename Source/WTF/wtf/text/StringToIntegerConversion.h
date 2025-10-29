@@ -41,6 +41,8 @@ enum class ParseIntegerWhitespacePolicy : bool { Disallow, Allow };
 
 template<typename IntegralType> std::optional<IntegralType> parseInteger(StringView, uint8_t base = 10, ParseIntegerWhitespacePolicy = ParseIntegerWhitespacePolicy::Allow);
 template<typename IntegralType> std::optional<IntegralType> parseIntegerAllowingTrailingJunk(StringView, uint8_t base = 10);
+template<typename IntegralType, typename CharacterType> std::optional<IntegralType> parseInteger(std::span<const CharacterType> data, uint8_t base = 10, ParseIntegerWhitespacePolicy = ParseIntegerWhitespacePolicy::Allow);
+template<typename IntegralType, typename CharacterType> std::optional<IntegralType> parseIntegerAllowingTrailingJunk(std::span<const CharacterType> data, uint8_t base = 10);
 
 enum class TrailingJunkPolicy : bool { Disallow, Allow };
 
@@ -103,6 +105,16 @@ template<typename IntegralType> std::optional<IntegralType> parseIntegerAllowing
     if (string.is8Bit())
         return parseInteger<IntegralType>(string.span8(), base, TrailingJunkPolicy::Allow);
     return parseInteger<IntegralType>(string.span16(), base, TrailingJunkPolicy::Allow);
+}
+
+template<typename IntegralType, typename CharacterType> std::optional<IntegralType> parseInteger(std::span<const CharacterType> data, uint8_t base, ParseIntegerWhitespacePolicy whitespacePolicy)
+{
+    return parseInteger<IntegralType>(data, base, TrailingJunkPolicy::Disallow, whitespacePolicy);
+}
+
+template<typename IntegralType, typename CharacterType> std::optional<IntegralType> parseIntegerAllowingTrailingJunk(std::span<const CharacterType> data, uint8_t base)
+{
+    return parseInteger<IntegralType>(data, base, TrailingJunkPolicy::Allow);
 }
 
 }

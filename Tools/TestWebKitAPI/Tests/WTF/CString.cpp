@@ -26,6 +26,7 @@
 #include "config.h"
 
 #include <wtf/text/CString.h>
+#include <wtf/text/StringCommon.h>
 
 TEST(WTF, CStringNullStringConstructor)
 {
@@ -248,3 +249,20 @@ TEST(WTF, CStringStdStringInterop)
     }
 }
 
+TEST(WTF, CStringViewASCIICaseConversions)
+{
+    auto asciiString = "Test"_spanChar8;
+    CString lowerCaseString("test");
+    CString upperCaseString("TEST");
+    auto nonASCIIMixedCaseString = unsafeSpanChar8("Water🍉Melon");
+    CString nonASCIILowercaseString("water🍉melon");
+    CString nonASCIIUppercaseString("WATER🍉MELON");
+    std::span<const char8_t> emptySpan;
+
+    EXPECT_EQ(WTF::convertToASCIILowercase(asciiString), lowerCaseString);
+    EXPECT_EQ(WTF::convertToASCIIUppercase(asciiString), upperCaseString);
+    EXPECT_EQ(WTF::convertToASCIILowercase(nonASCIIMixedCaseString), nonASCIILowercaseString);
+    EXPECT_EQ(WTF::convertToASCIIUppercase(nonASCIIMixedCaseString), nonASCIIUppercaseString);
+    EXPECT_EQ(WTF::convertToASCIILowercase(emptySpan), CString());
+    EXPECT_EQ(WTF::convertToASCIIUppercase(emptySpan), CString());
+}

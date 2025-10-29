@@ -107,6 +107,145 @@ TEST(WTF_StringCommon, FindIgnoringASCIICaseWithoutLengthIdentical)
     EXPECT_EQ(WTF::findIgnoringASCIICaseWithoutLength("needley", "needle"), 0UL);
 }
 
+TEST(WTF_StringCommon, Equal)
+{
+    auto hayStack1 = unsafeSpanChar8("Water🍉Melon");
+    auto hayStack2 = unsafeSpanChar8("🍉WaterMelon🍉");
+    EXPECT_TRUE(WTF::equal(hayStack1, hayStack1));
+    EXPECT_FALSE(WTF::equal(hayStack1, hayStack2));
+    // EXPECT_TRUE(WTF::equal("test"_spanChar8, "test"_span8)); // This should not compile.
+}
+
+TEST(WTF_StringCommon, EqualIgnoringASCIICase)
+{
+    auto string = "Test"_spanChar8;
+    auto anotherString = "another test"_spanChar8;
+    auto lowerCaseString = "test"_spanChar8;
+    EXPECT_TRUE(WTF::equalIgnoringASCIICase(string, lowerCaseString));
+    EXPECT_FALSE(WTF::equalIgnoringASCIICase(anotherString, lowerCaseString));
+    // EXPECT_TRUE(WTF::equalIgnoringASCIICase("test"_spanChar8, "test"_span8)); // This should not compile.
+}
+
+TEST(WTF_StringCommon, StartsWith)
+{
+    auto hayStack1 = unsafeSpanChar8("Water🍉Melon");
+    auto hayStack2 = unsafeSpanChar8("🍉WaterMelon🍉");
+    auto utf8Needle1 = unsafeSpanChar8("🍉");
+    EXPECT_TRUE(WTF::startsWith(hayStack1, "Water"_spanChar8));
+    EXPECT_FALSE(WTF::startsWith(hayStack1, "water"_spanChar8));
+    EXPECT_FALSE(WTF::startsWith(hayStack2, "Water"_spanChar8));
+    EXPECT_TRUE(WTF::startsWith(hayStack2, utf8Needle1));
+    EXPECT_FALSE(WTF::startsWith(hayStack1, utf8Needle1));
+    // EXPECT_TRUE(WTF::startsWith("test"_spanChar8, "test"_span8)); // This should not compile.
+}
+
+TEST(WTF_StringCommon, EndsWith)
+{
+    auto hayStack1 = unsafeSpanChar8("Water🍉Melon");
+    auto hayStack2 = unsafeSpanChar8("🍉WaterMelon🍉");
+    auto utf8Needle1 = unsafeSpanChar8("🍉");
+    EXPECT_TRUE(WTF::endsWith(hayStack1, "Melon"_spanChar8));
+    EXPECT_FALSE(WTF::endsWith(hayStack1, "melon"_spanChar8));
+    EXPECT_FALSE(WTF::endsWith(hayStack2, "Melon"_spanChar8));
+    EXPECT_TRUE(WTF::endsWith(hayStack2, utf8Needle1));
+    EXPECT_FALSE(WTF::endsWith(hayStack1, utf8Needle1));
+    // EXPECT_TRUE(WTF::endsWith("test"_spanChar8, "test"_span8)); // This should not compile.
+}
+
+TEST(WTF_StringCommon, Find)
+{
+    auto hayStack1 = unsafeSpanChar8("Water🍉Melon");
+    auto hayStack2 = unsafeSpanChar8("🍉WaterMelon🍉");
+    auto utf8Needle1 = unsafeSpanChar8("🍉");
+    EXPECT_EQ(WTF::find(hayStack1, "ter"_spanChar8), 2UL);
+    EXPECT_EQ(WTF::find(hayStack2, "ter"_spanChar8), 6UL);
+    EXPECT_EQ(WTF::find(hayStack1, utf8Needle1), 5UL);
+    EXPECT_EQ(WTF::find(hayStack2, utf8Needle1), 0UL);
+    // EXPECT_NEQ(WTF::find("test"_spanChar8, "test"_span8), notFound); // This should not compile.
+}
+
+TEST(WTF_StringCommon, ReverseFind)
+{
+    auto hayStack1 = unsafeSpanChar8("Water🍉Melon");
+    auto hayStack2 = unsafeSpanChar8("🍉WaterMelon🍉");
+    auto utf8Needle1 = unsafeSpanChar8("🍉");
+    EXPECT_EQ(WTF::reverseFind(hayStack1, "ter"_spanChar8), 2UL);
+    EXPECT_EQ(WTF::reverseFind(hayStack2, "ter"_spanChar8), 6UL);
+    EXPECT_EQ(WTF::reverseFind(hayStack1, utf8Needle1), 5UL);
+    EXPECT_EQ(WTF::reverseFind(hayStack2, utf8Needle1), 14UL);
+    // EXPECT_NEQ(WTF::reverseFind("test"_spanChar8, "test"_span8), notFound); // This should not compile.
+}
+
+TEST(WTF_StringCommon, Contains)
+{
+    auto hayStack1 = unsafeSpanChar8("Water🍉Melon");
+    auto hayStack2 = unsafeSpanChar8("🍉WaterMelon🍉");
+    auto utf8Needle1 = unsafeSpanChar8("🍉");
+    auto utf8Needle2 = unsafeSpanChar8("🍈");
+    EXPECT_TRUE(WTF::contains(hayStack1, "Water"_spanChar8));
+    EXPECT_TRUE(WTF::contains(hayStack2, "Water"_spanChar8));
+    EXPECT_TRUE(WTF::contains(hayStack1, utf8Needle1));
+    EXPECT_TRUE(WTF::contains(hayStack2, utf8Needle1));
+    EXPECT_FALSE(WTF::contains(hayStack1, "pear"_spanChar8));
+    EXPECT_FALSE(WTF::contains(hayStack2, "pear"_spanChar8));
+    EXPECT_FALSE(WTF::contains(hayStack1, utf8Needle2));
+    EXPECT_FALSE(WTF::contains(hayStack2, utf8Needle2));
+    // EXPECT_TRUE(WTF::contains("test"_spanChar8, "test"_span8)); // This should not compile.
+}
+
+TEST(WTF_StringCommon, StartsWithLettersIgnoringASCIICase)
+{
+    auto hayStack1 = unsafeSpanChar8("Water🍉Melon");
+    auto hayStack2 = unsafeSpanChar8("🍉WaterMelon🍉");
+    EXPECT_TRUE(WTF::startsWithLettersIgnoringASCIICase(hayStack1, "water"_spanChar8));
+    EXPECT_FALSE(WTF::startsWithLettersIgnoringASCIICase(hayStack2, "water"_spanChar8));
+    // EXPECT_TRUE(WTF::startsWithLettersIgnoringASCIICase("test"_spanChar8, "test"_span8)); // This should not compile.
+}
+
+TEST(WTF_StringCommon, EndsWithLettersIgnoringASCIICase)
+{
+    auto hayStack1 = unsafeSpanChar8("Water🍉Melon");
+    auto hayStack2 = unsafeSpanChar8("🍉WaterMelon🍉");
+    EXPECT_TRUE(WTF::endsWithLettersIgnoringASCIICase(hayStack1, "melon"_spanChar8));
+    EXPECT_FALSE(WTF::endsWithLettersIgnoringASCIICase(hayStack2, "melon"_spanChar8));
+    // EXPECT_TRUE(WTF::endsWithLettersIgnoringASCIICase("test"_spanChar8, "test"_span8)); // This should not compile.
+}
+
+TEST(WTF_StringCommon, FindIgnoringASCIICase)
+{
+    auto hayStack1 = unsafeSpanChar8("Water🍉Melon");
+    auto hayStack2 = unsafeSpanChar8("🍉WaterMelon🍉");
+    auto utf8Needle1 = unsafeSpanChar8("🍉");
+    EXPECT_EQ(WTF::findIgnoringASCIICase(hayStack1, "water"_spanChar8), 0UL);
+    EXPECT_EQ(WTF::findIgnoringASCIICase(hayStack2, "water"_spanChar8), 4UL);
+    EXPECT_EQ(WTF::findIgnoringASCIICase(hayStack1, utf8Needle1), 5UL);
+    EXPECT_EQ(WTF::findIgnoringASCIICase(hayStack2, utf8Needle1), 0UL);
+    // EXPECT_NEQ(WTF::findIgnoringASCIICase("test"_spanChar8, "test"_span8), notFound); // This should not compile.
+}
+
+TEST(WTF_StringCommon, ContainsIgnoringASCIICase)
+{
+    auto hayStack1 = unsafeSpanChar8("Water🍉Melon");
+    auto hayStack2 = unsafeSpanChar8("🍉WaterMelon🍉");
+    auto utf8Needle1 = unsafeSpanChar8("🍉");
+    EXPECT_TRUE(WTF::containsIgnoringASCIICase(hayStack1, "melon"_spanChar8));
+    EXPECT_TRUE(WTF::containsIgnoringASCIICase(hayStack2, "melon"_spanChar8));
+    EXPECT_TRUE(WTF::containsIgnoringASCIICase(hayStack1, utf8Needle1));
+    EXPECT_TRUE(WTF::containsIgnoringASCIICase(hayStack2, utf8Needle1));
+    // EXPECT_TRUE(WTF::containsIgnoringASCIICase("test"_spanChar8, "test"_span8)); // This should not compile.
+}
+
+TEST(WTF_StringCommon, CharactersAreAllASCII)
+{
+    auto string = "Test"_spanChar8;
+    std::span<const char8_t> emptyString;
+    auto nonASCIIString = unsafeSpanChar8("🍉");
+
+    EXPECT_TRUE(WTF::charactersAreAllASCII(string));
+    EXPECT_TRUE(WTF::charactersAreAllASCII(emptyString));
+    EXPECT_FALSE(WTF::charactersAreAllASCII(nonASCIIString));
+}
+
 TEST(WTF_StringCommon, CopyElements64To8)
 {
     Vector<uint8_t> destination;

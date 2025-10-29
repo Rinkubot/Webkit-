@@ -45,7 +45,7 @@ class PrintStream;
 class String;
 
 // This is a class designed to contain a UTF8 string, untouched. Interactions with other string classes in WebKit should
-// be handled with care or perform a string conversion through the String class, with the exception of ASCIILiteral
+// be handled by using the span or by performing a string conversion through the String class, with the exception of ASCIILiteral
 // because ASCII characters are also UTF8.
 class CStringView final {
     WTF_FORBID_HEAP_ALLOCATION;
@@ -70,17 +70,15 @@ public:
         m_spanWithNullTerminator = byteCast<char8_t>(literal.spanIncludingNullTerminator());
     }
 
-    unsigned hash() const;
     bool isNull() const { return m_spanWithNullTerminator.empty(); }
 
     // This method is designed to interface with external C functions handling UTF8 strings. Interactions with other
     // strings should be done through String with the exception of ASCIILiteral because ASCII is also UTF8.
     const char* utf8() const LIFETIME_BOUND { return reinterpret_cast<const char*>(m_spanWithNullTerminator.data()); }
-    size_t length() const { return m_spanWithNullTerminator.size() > 0 ? m_spanWithNullTerminator.size() - 1 : 0; }
-    std::span<const char8_t> span8() const LIFETIME_BOUND { return m_spanWithNullTerminator.first(length()); }
+    size_t lengthInBytes() const { return m_spanWithNullTerminator.size() > 0 ? m_spanWithNullTerminator.size() - 1 : 0; }
+    std::span<const char8_t> span() const LIFETIME_BOUND { return m_spanWithNullTerminator.first(lengthInBytes()); }
     std::span<const char8_t> spanIncludingNullTerminator() const LIFETIME_BOUND { return m_spanWithNullTerminator; }
-    size_t isEmpty() const { return m_spanWithNullTerminator.size() <= 1; }
-    WTF_EXPORT_PRIVATE String toString() const;
+    bool isEmpty() const { return m_spanWithNullTerminator.size() <= 1; }
 
     explicit operator bool() const { return !isEmpty(); }
     bool operator!() const { return isEmpty(); }
@@ -98,14 +96,14 @@ inline bool operator==(CStringView a, CStringView b)
 {
     if (!a || !b)
         return a.utf8() == b.utf8();
-    return equalSpans(a.span8(), b.span8());
+    return equalSpans(a.span(), b.span());
 }
 
 inline bool operator==(CStringView a, ASCIILiteral b)
 {
     if (a.isEmpty() || b.isEmpty())
         return a.utf8() == b.characters();
-    return equalSpans(a.span8(), byteCast<char8_t>(b.span()));
+    return equalSpans(a.span(), byteCast<char8_t>(b.span()));
 }
 
 inline bool operator==(ASCIILiteral a, CStringView b)
@@ -116,6 +114,9 @@ inline bool operator==(ASCIILiteral a, CStringView b)
 // CStringView is null terminated
 inline const char* safePrintfType(const CStringView& string) { return string.utf8(); }
 
+WTF_EXPORT_PRIVATE String toString(CStringView);
+
 } // namespace WTF
 
 using WTF::CStringView;
+using WTF::toString;

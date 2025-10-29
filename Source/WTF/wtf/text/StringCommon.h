@@ -57,6 +57,13 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 }
 
+inline std::span<const char8_t> unsafeSpanChar8(const char* string)
+{
+WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
+    return unsafeMakeSpan(byteCast<char8_t>(string), string ? strlen(string) : 0);
+WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
+}
+
 inline std::span<const Latin1Character> unsafeSpan8IncludingNullTerminator(const char* string)
 {
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
@@ -127,7 +134,7 @@ template<> ALWAYS_INLINE constexpr bool isLatin1(Latin1Character)
 
 using CodeUnitMatchFunction = bool (*)(char16_t);
 
-template<typename CharacterTypeA, typename CharacterTypeB> bool equalIgnoringASCIICase(std::span<const CharacterTypeA>, std::span<const CharacterTypeB>);
+template<typename CharacterTypeA, typename CharacterTypeB> bool equalIgnoringASCIICase(std::span<const CharacterTypeA>, std::span<const CharacterTypeB>) requires(std::is_same_v<std::remove_const_t<CharacterTypeA>, std::remove_const_t<CharacterTypeB>> || (!std::is_same_v<std::remove_const_t<CharacterTypeA>, char8_t> && !std::is_same_v<std::remove_const_t<CharacterTypeB>, char8_t>));
 
 template<typename StringClassA, typename StringClassB> bool equalIgnoringASCIICaseCommon(const StringClassA&, const StringClassB&);
 
@@ -140,7 +147,8 @@ bool equalIgnoringASCIICase(const char*, const char*);
 
 // Do comparisons 8 or 4 bytes-at-a-time on architectures where it's safe.
 #if (CPU(X86_64) || CPU(ARM64)) && !ASAN_ENABLED
-ALWAYS_INLINE bool equal(const Latin1Character* a, std::span<const Latin1Character> b)
+template <typename CharacterType>
+ALWAYS_INLINE bool equal(const CharacterType* a, std::span<const CharacterType> b) requires(std::is_same_v<std::remove_const_t<CharacterType>, Latin1Character> || std::is_same_v<std::remove_const_t<CharacterType>, char8_t>)
 {
     ASSERT(b.size() <= std::numeric_limits<unsigned>::max());
     unsigned length = b.size();
@@ -241,7 +249,8 @@ ALWAYS_INLINE bool equal(const char16_t* a, std::span<const char16_t> b)
     }
 }
 #elif CPU(X86) && !ASAN_ENABLED
-ALWAYS_INLINE bool equal(const Latin1Character* a, std::span<const Latin1Character> b)
+template <typename CharacterType>
+ALWAYS_INLINE bool equal(const CharacterType* a, std::span<const CharacterType> b) requires(std::is_same_v<std::remove_const_t<CharacterType>, Latin1Character> || std::is_same_v<std::remove_const_t<CharacterType>, char8_t>)
 {
     ASSERT(b.size() <= std::numeric_limits<unsigned>::max());
     unsigned length = b.size();
@@ -260,8 +269,8 @@ ALWAYS_INLINE bool equal(const Latin1Character* a, std::span<const Latin1Charact
     length &= 3;
 
     if (length) {
-        const Latin1Character* aRemainder = byteCast<Latin1Character>(a);
-        const Latin1Character* bRemainder = byteCast<Latin1Character>(b);
+        const CharacterType* aRemainder = byteCast<CharacterType>(a);
+        const CharacterType* bRemainder = byteCast<CharacterType>(b);
 
         for (unsigned i = 0; i <  length; ++i) {
             if (aRemainder[i] != bRemainder[i])
@@ -294,7 +303,11 @@ ALWAYS_INLINE bool equal(const char16_t* a, std::span<const char16_t> b)
     return true;
 }
 #else
-ALWAYS_INLINE bool equal(const Latin1Character* a, std::span<const Latin1Character> b) { return !memcmp(a, b.data(), b.size()); }
+template <typename CharacterType>
+ALWAYS_INLINE bool equal(const CharacterType* a, std::span<const CharacterType> b) requires(std::is_same_v<std::remove_const_t<CharacterType>, Latin1Character> || std::is_same_v<std::remove_const_t<CharacterType>, char8_t>)
+{
+    return !memcmp(a, b.data(), b.size());
+}
 ALWAYS_INLINE bool equal(const char16_t* a, std::span<const char16_t> b) { return !memcmp(a, b.data(), b.size_bytes()); }
 #endif
 
@@ -352,6 +365,14 @@ ALWAYS_INLINE bool equal(const Latin1Character* a, std::span<const char16_t> b)
 ALWAYS_INLINE bool equal(const char16_t* a, std::span<const Latin1Character> b)
 {
     return equal(b.data(), { a, b.size() });
+}
+
+template <typename CharacterType>
+ALWAYS_INLINE bool equal(std::span<const CharacterType> a, std::span<const CharacterType> b) requires(std::is_same_v<std::remove_const_t<CharacterType>, Latin1Character> || std::is_same_v<std::remove_const_t<CharacterType>, char8_t>)
+{
+    if (a.size() != b.size())
+        return false;
+    return equal(a.data(), b);
 }
 
 template<typename StringClassA, typename StringClassB>
@@ -428,7 +449,7 @@ template<typename CharacterTypeA, typename CharacterTypeB> inline bool spanHasPr
     return equalIgnoringASCIICaseWithLength(span, prefix, prefix.size());
 }
 
-template<typename CharacterTypeA, typename CharacterTypeB> inline bool equalIgnoringASCIICase(std::span<const CharacterTypeA> a, std::span<const CharacterTypeB> b)
+template<typename CharacterTypeA, typename CharacterTypeB> inline bool equalIgnoringASCIICase(std::span<const CharacterTypeA> a, std::span<const CharacterTypeB> b) requires(std::is_same_v<std::remove_const_t<CharacterTypeA>, std::remove_const_t<CharacterTypeB>> || (!std::is_same_v<std::remove_const_t<CharacterTypeA>, char8_t> && !std::is_same_v<std::remove_const_t<CharacterTypeB>, char8_t>))
 {
     return a.size() == b.size() && equalIgnoringASCIICaseWithLength(a, b, a.size());
 }
@@ -460,7 +481,7 @@ template<typename StringClassA> bool equalIgnoringASCIICaseCommon(const StringCl
 }
 
 template <typename SearchCharacterType, typename MatchCharacterType>
-size_t findIgnoringASCIICase(std::span<const SearchCharacterType> source, std::span<const MatchCharacterType> matchCharacters, size_t startOffset)
+size_t findIgnoringASCIICase(std::span<const SearchCharacterType> source, std::span<const MatchCharacterType> matchCharacters, size_t startOffset = 0) requires(std::is_same_v<std::remove_const_t<SearchCharacterType>, std::remove_const_t<MatchCharacterType>> || (!std::is_same_v<std::remove_const_t<SearchCharacterType>, char8_t> && !std::is_same_v<std::remove_const_t<MatchCharacterType>, char8_t>))
 {
     ASSERT(source.size() >= matchCharacters.size());
 
@@ -474,6 +495,12 @@ size_t findIgnoringASCIICase(std::span<const SearchCharacterType> source, std::s
             return startOffset + i;
     }
     return notFound;
+}
+
+template <typename SearchCharacterType, typename MatchCharacterType>
+bool containsIgnoringASCIICase(std::span<const SearchCharacterType> source, std::span<const MatchCharacterType> matchCharacters)
+{
+    return findIgnoringASCIICase(source, matchCharacters) != notFound;
 }
 
 inline size_t findIgnoringASCIICaseWithoutLength(const char* source, const char* matchCharacters)
@@ -765,8 +792,16 @@ ALWAYS_INLINE static size_t reverseFindInner(std::span<const SearchCharacterType
     return delta;
 }
 
-template<typename CharacterType> inline bool equalLettersIgnoringASCIICaseWithLength(std::span<const CharacterType> characters, std::span<const Latin1Character> lowercaseLetters, size_t length)
+template <typename SearchCharacterType, typename MatchCharacterType>
+ALWAYS_INLINE static size_t reverseFind(std::span<const SearchCharacterType> searchCharacters, std::span<const MatchCharacterType> matchCharacters, size_t start = std::numeric_limits<size_t>::max()) requires(std::is_same_v<std::remove_const_t<SearchCharacterType>, std::remove_const_t<MatchCharacterType>> || (!std::is_same_v<std::remove_const_t<SearchCharacterType>, char8_t> && !std::is_same_v<std::remove_const_t<MatchCharacterType>, char8_t>))
 {
+    return reverseFindInner(searchCharacters, matchCharacters, start);
+}
+
+template<typename CharacterType, typename OneByteCharacterType>
+inline bool equalLettersIgnoringASCIICaseWithLength(std::span<const CharacterType> characters, std::span<const OneByteCharacterType> lowercaseLetters, size_t length) requires(std::is_same_v<std::remove_const_t<CharacterType>, std::remove_const_t<OneByteCharacterType>> || std::is_same_v<std::remove_const_t<OneByteCharacterType>, Latin1Character>)
+{
+    static_assert(sizeof(OneByteCharacterType) == 1);
     ASSERT(characters.size() >= length);
     ASSERT(lowercaseLetters.size() >= length);
     for (size_t i = 0; i < length; ++i) {
@@ -811,6 +846,63 @@ template<typename StringClass> bool equalLettersIgnoringASCIICaseCommon(const St
     if (string.length() != literal.size())
         return false;
     return hasPrefixWithLettersIgnoringASCIICaseCommon(string, literal);
+}
+
+template <typename SearchCharacterType, typename MatchCharacterType>
+bool startsWith(std::span<const SearchCharacterType> string, std::span<const MatchCharacterType> prefix) requires(std::is_same_v<std::remove_const_t<SearchCharacterType>, std::remove_const_t<MatchCharacterType>> || !std::is_same_v<std::remove_const_t<SearchCharacterType>, char8_t> || !std::is_same_v<std::remove_const_t<MatchCharacterType>, char8_t>)
+{
+    if (prefix.size() > string.size())
+        return false;
+
+    return equal(string.data(), prefix);
+}
+
+template <typename SearchCharacterType, typename MatchCharacterType>
+bool endsWith(std::span<const SearchCharacterType> string, std::span<const MatchCharacterType> suffix) requires(std::is_same_v<std::remove_const_t<SearchCharacterType>, std::remove_const_t<MatchCharacterType>> || (!std::is_same_v<std::remove_const_t<SearchCharacterType>, char8_t> && !std::is_same_v<std::remove_const_t<MatchCharacterType>, char8_t>))
+{
+    unsigned suffixSize = suffix.size();
+    unsigned referenceSize = string.size();
+    if (suffixSize > referenceSize)
+        return false;
+
+    unsigned startOffset = referenceSize - suffixSize;
+
+    return equal(string.subspan(startOffset).data(), suffix);
+}
+
+template <typename SearchCharacterType, typename MatchCharacterType>
+bool endsWithLettersIgnoringASCIICaseCommon(std::span<const SearchCharacterType> string, std::span<const MatchCharacterType> suffix) requires(std::is_same_v<std::remove_const_t<SearchCharacterType>, std::remove_const_t<MatchCharacterType>> || (!std::is_same_v<std::remove_const_t<SearchCharacterType>, char8_t> && !std::is_same_v<std::remove_const_t<MatchCharacterType>, char8_t>))
+{
+    unsigned suffixLength = suffix.size();
+    unsigned referenceLength = string.size();
+    if (suffixLength > referenceLength)
+        return false;
+
+    unsigned startOffset = referenceLength - suffixLength;
+
+    return equalIgnoringASCIICaseWithLength(string.subspan(startOffset), suffix, suffixLength);
+}
+
+template <typename SearchCharacterType, typename MatchCharacterType>
+bool endsWithLettersIgnoringASCIICase(std::span<const SearchCharacterType> string, std::span<const MatchCharacterType> suffix) requires(std::is_same_v<std::remove_const_t<SearchCharacterType>, std::remove_const_t<MatchCharacterType>> || (!std::is_same_v<std::remove_const_t<SearchCharacterType>, char8_t> && !std::is_same_v<std::remove_const_t<MatchCharacterType>, char8_t>))
+{
+    return endsWithLettersIgnoringASCIICaseCommon(string, suffix);
+}
+
+template <typename SearchCharacterType, typename MatchCharacterType>
+bool startsWithLettersIgnoringASCIICaseCommon(std::span<const SearchCharacterType> string, std::span<const MatchCharacterType> prefix) requires(std::is_same_v<std::remove_const_t<SearchCharacterType>, std::remove_const_t<MatchCharacterType>> || (!std::is_same_v<std::remove_const_t<SearchCharacterType>, char8_t> && !std::is_same_v<std::remove_const_t<MatchCharacterType>, char8_t>))
+{
+    if (prefix.empty())
+        return true;
+    if (string.size() < prefix.size())
+        return false;
+    return equalLettersIgnoringASCIICaseWithLength(string, prefix, prefix.size());
+}
+
+template <typename SearchCharacterType, typename MatchCharacterType>
+bool startsWithLettersIgnoringASCIICase(std::span<const SearchCharacterType> string, std::span<const MatchCharacterType> prefix) requires(std::is_same_v<std::remove_const_t<SearchCharacterType>, std::remove_const_t<MatchCharacterType>> || (!std::is_same_v<std::remove_const_t<SearchCharacterType>, char8_t> && !std::is_same_v<std::remove_const_t<MatchCharacterType>, char8_t>))
+{
+    return startsWithLettersIgnoringASCIICaseCommon(string, prefix);
 }
 
 template<typename StringClass> bool startsWithLettersIgnoringASCIICaseCommon(const StringClass& string, std::span<const Latin1Character> prefix)
@@ -1206,15 +1298,23 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 
 using WTF::charactersContain;
 using WTF::contains;
+using WTF::containsIgnoringASCIICase;
+using WTF::endsWith;
+using WTF::endsWithLettersIgnoringASCIICase;
 using WTF::equalIgnoringASCIICase;
 using WTF::equalIgnoringASCIICaseWithLength;
 using WTF::equalLettersIgnoringASCIICase;
 using WTF::equalLettersIgnoringASCIICaseWithLength;
+using WTF::findIgnoringASCIICase;
 using WTF::isLatin1;
+using WTF::reverseFind;
 using WTF::span;
 using WTF::spanHasPrefixIgnoringASCIICase;
+using WTF::startsWith;
+using WTF::startsWithLettersIgnoringASCIICase;
 using WTF::strlenSpan;
 using WTF::unsafeSpan;
 using WTF::unsafeSpan8;
+using WTF::unsafeSpanChar8;
 using WTF::unsafeSpanIncludingNullTerminator;
 using WTF::unsafeSpan8IncludingNullTerminator;

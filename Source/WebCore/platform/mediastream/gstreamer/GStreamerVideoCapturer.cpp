@@ -371,10 +371,10 @@ void GStreamerVideoCapturer::reconfigure()
                 selector->maxWidth = *width;
                 selector->maxHeight = *height;
                 selector->maxFrameRate = *frameRate;
-                selector->mimeType = gstStructureGetName(structure).toString();
+                selector->mimeType = toString(gstStructureGetName(structure));
                 if (gst_structure_has_name(structure, "video/x-raw")) {
                     if (gst_structure_has_field(structure, "format"))
-                        selector->format = gstStructureGetString(structure, "format"_s).toString();
+                        selector->format = toString(gstStructureGetString(structure, "format"_s));
                     else
                         return TRUE;
                 }
@@ -385,10 +385,10 @@ void GStreamerVideoCapturer::reconfigure()
                 selector->maxWidth = *width;
                 selector->maxHeight = *height;
                 selector->maxFrameRate = *frameRate;
-                selector->mimeType = gstStructureGetName(structure).toString();
+                selector->mimeType = toString(gstStructureGetName(structure));
                 if (gst_structure_has_name(structure, "video/x-raw")) {
                     if (gst_structure_has_field(structure, "format"))
-                        selector->format = gstStructureGetString(structure, "format"_s).toString();
+                        selector->format = toString(gstStructureGetString(structure, "format"_s));
                     else
                         return TRUE;
                 }
