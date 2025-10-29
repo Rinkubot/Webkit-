@@ -39,6 +39,7 @@ namespace WebCore {
 
 class AudioTrack;
 class AudioTrackList;
+class DOMPromise;
 class Element;
 class WeakPtrImplWithEventTargetData;
 class HTMLElement;
@@ -104,6 +105,7 @@ public:
     bool needsChromeMediaControlsPseudoElement() const;
     bool isMediaControlsMacInlineSizeSpecsEnabled() const;
 
+    void captionPreferencesChanged();
     enum class ForceUpdate : bool { No, Yes };
     void updateCaptionDisplaySizes(ForceUpdate = ForceUpdate::No);
     void updateTextTrackRepresentationImageIfNeeded();
@@ -125,6 +127,8 @@ public:
     static String base64StringForIconNameAndType(const String& iconName, const String& iconType);
 #if ENABLE(MEDIA_CONTROLS_CONTEXT_MENUS)
     bool showMediaControlsContextMenu(HTMLElement&, String&& optionsJSONString, Ref<VoidCallback>&&);
+    void showCaptionDisplaySettingsPreview();
+    void hideCaptionDisplaySettingsPreview();
 #endif // ENABLE(MEDIA_CONTROLS_CONTEXT_MENUS)
 
     using SourceType = HTMLMediaElement::SourceType;
@@ -142,6 +146,8 @@ public:
 private:
     void savePreviouslySelectedTextTrackIfNecessary();
     void restorePreviouslySelectedTextTrackIfNecessary();
+
+    MediaControlTextTrackContainerElement* ensureTextTrackContainer();
 
 #if ENABLE(MEDIA_SESSION)
     RefPtr<MediaSession> mediaSession() const;
