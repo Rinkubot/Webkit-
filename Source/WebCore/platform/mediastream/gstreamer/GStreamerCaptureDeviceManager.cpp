@@ -226,13 +226,13 @@ std::optional<GStreamerCaptureDevice> GStreamerCaptureDeviceManager::captureDevi
     auto nodeName = gstStructureGetString(properties.get(), "node.name"_s);
     String identifier;
     if (nodeName.isEmpty())
-        identifier = makeString(deviceName.span(), ", "_s, deviceClass, ", "_s, deviceClassString.toString());
+        identifier = makeString(deviceName.span(), ", "_s, deviceClass, ", "_s, toString(deviceClassString));
     else
-        identifier = makeString(nodeName.toString(), ", "_s, deviceClass, ", "_s, deviceClassString.toString());
+        identifier = makeString(toString(nodeName), ", "_s, deviceClass, ", "_s, toString(deviceClassString));
 
     bool isMock = false;
     if (auto persistentId = gstStructureGetString(properties.get(), "persistent-id"_s)) {
-        identifier = persistentId.toString();
+        identifier = toString(persistentId);
         isMock = true;
     }
 

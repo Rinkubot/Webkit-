@@ -63,29 +63,42 @@ TEST(WTF, CStringViewNullAndEmpty)
     EXPECT_TRUE(string);
 }
 
-TEST(WTF, CStringViewLength)
+TEST(WTF, CStringViewSize)
 {
     CStringView string;
-    EXPECT_EQ(string.length(), static_cast<size_t>(0));
-    EXPECT_EQ(string.span8().size(), static_cast<size_t>(0));
+    EXPECT_EQ(string.lengthInBytes(), 0UL);
+    EXPECT_EQ(string.span().size(), 0UL);
+    EXPECT_EQ(string.spanIncludingNullTerminator().size(), 0UL);
 
     string = CStringView("test"_s);
-    EXPECT_EQ(string.length(), static_cast<size_t>(4));
-    EXPECT_EQ(string.span8().size(), static_cast<size_t>(4));
+    EXPECT_EQ(string.lengthInBytes(), 4UL);
+    EXPECT_EQ(string.span().size(), 4UL);
+    EXPECT_EQ(string.spanIncludingNullTerminator().size(), 5UL);
+
+    string = CStringView::unsafeFromUTF8("water🍉melon");
+    EXPECT_EQ(string.lengthInBytes(), 14UL);
+    EXPECT_EQ(string.span().size(), 14UL);
+    EXPECT_EQ(string.spanIncludingNullTerminator().size(), 15UL);
 }
 
 TEST(WTF, CStringViewFrom)
 {
     const char* stringPtr = "test";
     CStringView string = CStringView::unsafeFromUTF8(stringPtr);
-    EXPECT_EQ(string.length(), static_cast<size_t>(4));
+    EXPECT_EQ(string.lengthInBytes(), 4UL);
     EXPECT_TRUE(string);
     EXPECT_EQ(string.utf8(), stringPtr);
 
     stringPtr = "";
     string = CStringView::unsafeFromUTF8(stringPtr);
-    EXPECT_EQ(string.length(), static_cast<size_t>(0));
+    EXPECT_EQ(string.lengthInBytes(), 0UL);
     EXPECT_FALSE(string);
+    EXPECT_EQ(string.utf8(), stringPtr);
+
+    stringPtr = "water🍉melon";
+    string = CStringView::unsafeFromUTF8(stringPtr);
+    EXPECT_EQ(string.lengthInBytes(), 14UL);
+    EXPECT_TRUE(string);
     EXPECT_EQ(string.utf8(), stringPtr);
 }
 
@@ -96,6 +109,7 @@ TEST(WTF, CStringViewEquality)
     CStringView anotherString("another test"_s);
     CStringView emptyString;
     CStringView nullString(nullptr);
+    CStringView lowerCaseString("test"_s);
     EXPECT_TRUE(string != emptyString);
     EXPECT_EQ(string, string);
     EXPECT_EQ(string, sameString);

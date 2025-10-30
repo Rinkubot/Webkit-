@@ -46,6 +46,7 @@
 
 #include <wtf/TZoneMalloc.h>
 #include <wtf/ThreadSafeRefCounted.h>
+#include <wtf/text/CStringView.h>
 
 namespace WebCore {
 

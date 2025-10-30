@@ -167,6 +167,11 @@ inline std::string CString::toStdString() const
 // CString is null terminated
 inline const char* safePrintfType(const CString& cstring) { return cstring.data(); }
 
+WTF_EXPORT_PRIVATE CString convertToASCIILowercase(std::span<const char8_t>);
+WTF_EXPORT_PRIVATE CString convertToASCIIUppercase(std::span<const char8_t>);
+
 } // namespace WTF
 
 using WTF::CString;
+using WTF::convertToASCIILowercase;
+using WTF::convertToASCIIUppercase;
