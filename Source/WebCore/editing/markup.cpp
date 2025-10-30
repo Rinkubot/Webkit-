@@ -1577,13 +1577,13 @@ static inline bool canUseSetDataOptimization(const Text& containerChild, const C
     return !authorScriptMayHaveReference && !mutationScope.canObserve() && !hasMutationEventListeners(containerChild.protectedDocument());
 }
 
-ExceptionOr<void> replaceChildrenWithFragment(ContainerNode& container, Ref<DocumentFragment>&& fragment)
+ExceptionOr<void> replaceChildrenWithFragment(ContainerNode& container, Ref<DocumentFragment>&& fragment, MutationSource mutationSource)
 {
     Ref containerNode(container);
     ChildListMutationScope mutation(containerNode);
 
     if (!fragment->firstChild()) {
-        containerNode->removeChildren();
+        containerNode->removeChildren(mutationSource);
         return { };
     }
 
@@ -1598,8 +1598,8 @@ ExceptionOr<void> replaceChildrenWithFragment(ContainerNode& container, Ref<Docu
         return containerNode->replaceChild(fragment, Ref { *containerChild });
     }
 
-    containerNode->removeChildren();
-    auto result = containerNode->appendChild(fragment);
+    containerNode->removeChildren(mutationSource);
+    auto result = containerNode->appendChild(fragment, mutationSource);
     ASSERT(!fragment->hasChildNodes());
     ASSERT(!fragment->wrapper());
     return result;

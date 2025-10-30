@@ -109,6 +109,12 @@ enum class TaskSource : uint8_t;
 using MutationObserverOptions = OptionSet<MutationObserverOptionType>;
 using MutationRecordDeliveryOptions = OptionSet<MutationObserverOptionType>;
 
+// Tracks the source of DOM mutations for cache invalidation
+enum class MutationSource : uint8_t {
+    Regular, // Normal DOM mutation - sets mutation bit
+    InnerHTMLOnCachedContainer // innerHTML operation - doesn't set mutation bit
+};
+
 using NodeOrString = Variant<RefPtr<Node>, String>;
 
 const int initialNodeVectorSize = 11; // Covers 99.5%. See webkit.org/b/80706
@@ -192,7 +198,7 @@ public:
 
     WEBCORE_EXPORT ExceptionOr<void> insertBefore(Node& newChild, RefPtr<Node>&& refChild);
     WEBCORE_EXPORT ExceptionOr<void> replaceChild(Node& newChild, Node& oldChild);
-    WEBCORE_EXPORT ExceptionOr<void> removeChild(Node& child);
+    WEBCORE_EXPORT ExceptionOr<void> removeChild(Node& child, const MutationSource = MutationSource::Regular);
     WEBCORE_EXPORT ExceptionOr<void> appendChild(Node& newChild);
 
     inline bool hasChildNodes() const;
@@ -233,7 +239,7 @@ public:
     ExceptionOr<void> before(FixedVector<NodeOrString>&&);
     ExceptionOr<void> after(FixedVector<NodeOrString>&&);
     ExceptionOr<void> replaceWith(FixedVector<NodeOrString>&&);
-    WEBCORE_EXPORT ExceptionOr<void> remove();
+    WEBCORE_EXPORT ExceptionOr<void> remove(const MutationSource = MutationSource::Regular);
 
     // Other methods (not part of DOM)
 
@@ -393,6 +399,11 @@ public:
     void setHasHeldBackChildrenChanged() { setStateFlag(StateFlag::HasHeldBackChildrenChanged); }
     void clearHasHeldBackChildrenChanged() { clearStateFlag(StateFlag::HasHeldBackChildrenChanged); }
 
+    bool didMutateSubtreeAfterSetInnerHTML() const { return hasStateFlag(StateFlag::DidMutateSubtreeAfterSetInnerHTML); }
+    void setDidMutateSubtreeAfterSetInnerHTML();
+    void clearDidMutateSubtreeAfterSetInnerHTML() { clearStateFlag(StateFlag::DidMutateSubtreeAfterSetInnerHTML); }
+    void setDidMutateSubtreeAfterSetInnerHTMLOnAncestors();
+
     void setChildNeedsStyleRecalc() { setStyleFlag(NodeStyleFlag::DescendantNeedsStyleResolution); }
     inline void clearChildNeedsStyleRecalc();
 
@@ -542,7 +553,7 @@ public:
 #endif // ENABLE(TREE_DEBUGGING)
 
     void invalidateNodeListAndCollectionCachesInAncestors();
-    void invalidateNodeListAndCollectionCachesInAncestorsForAttribute(const QualifiedName&);
+    void invalidateNodeListAndCollectionCachesInAncestorsForAttribute(const QualifiedName&, const MutationSource = MutationSource::Regular);
     NodeListsNodeData* nodeLists();
     void clearNodeLists();
 
@@ -674,7 +685,8 @@ protected:
 #endif
         IsShadowRootAttachedEventPending = 1 << 20,
         InLargestContentfulPaintTextContentSet = 1 << 21,
-        // 11 bits free.
+        DidMutateSubtreeAfterSetInnerHTML = 1 << 22
+        // 10 bits free.
     };
 
     enum class TabIndexState : uint8_t {

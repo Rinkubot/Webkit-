@@ -75,6 +75,7 @@
 #include "HTMLCanvasElement.h"
 #include "HTMLDialogElement.h"
 #include "HTMLDocument.h"
+#include "HTMLDocumentParserFastPath.h"
 #include "HTMLFrameOwnerElement.h"
 #include "HTMLHtmlElement.h"
 #include "HTMLImageElement.h"
@@ -4386,7 +4387,12 @@ ExceptionOr<void> Element::replaceChildrenWithMarkup(const String& markup, Optio
     if (fragment.hasException())
         return fragment.releaseException();
 
-    return replaceChildrenWithFragment(container, fragment.releaseReturnValue());
+    // We must pass in MutationSource::InnerHTMLOnCachedContainer so that we do not prematurely mark the container node and all of its ancestors as mutated. This avoids doing the subtree mutation tracking.
+    bool usedFastPath = fragment.returnValue()->wasParsedWithFastPath();
+    auto result = replaceChildrenWithFragment(container, fragment.releaseReturnValue(), MutationSource::InnerHTMLOnCachedContainer);
+    if (!result.hasException() && usedFastPath)
+        updateInnerHTMLPrefixCache(document(), markup, container.get(), *this);
+    return result;
 }
 
 ExceptionOr<void> Element::setHTMLUnsafe(Variant<RefPtr<TrustedHTML>, String>&& html)

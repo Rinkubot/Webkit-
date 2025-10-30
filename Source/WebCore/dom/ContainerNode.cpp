@@ -90,23 +90,23 @@ unsigned ScriptDisallowedScope::s_count = 0;
 ScriptDisallowedScope::EventAllowedScope* ScriptDisallowedScope::EventAllowedScope::s_currentScope = nullptr;
 #endif
 
-ALWAYS_INLINE auto ContainerNode::removeAllChildrenWithScriptAssertionMaybeAsync(ChildChange::Source source, NodeVector& children, DeferChildrenChanged deferChildrenChanged) -> RemoveAllChildrenResult
+ALWAYS_INLINE auto ContainerNode::removeAllChildrenWithScriptAssertionMaybeAsync(ChildChange::Source source, NodeVector& children, DeferChildrenChanged deferChildrenChanged, const MutationSource mutationSource) -> RemoveAllChildrenResult
 {
     // FIXME: remove this when other platforms support Opportunistic Task Scheduler
 #if HAVE(OPPORTUNISTIC_TASK_SCHEDULER)
     // Keep node deletion synchronous if removing all children will delay destroying the document
     if (isDocumentNode() || isDocumentFragment())
-        return removeAllChildrenWithScriptAssertion(source, children, deferChildrenChanged);
-    auto removeAllChildrenResult = removeAllChildrenWithScriptAssertion(source, children, deferChildrenChanged);
+        return removeAllChildrenWithScriptAssertion(source, children, deferChildrenChanged, mutationSource);
+    auto removeAllChildrenResult = removeAllChildrenWithScriptAssertion(source, children, deferChildrenChanged, mutationSource);
     if (removeAllChildrenResult.canBeDelayed == CanDelayNodeDeletion::Yes)
         document().asyncNodeDeletionQueue().addIfSubtreeSizeIsUnderLimit(WTFMove(children), removeAllChildrenResult.subTreeSize);
     return removeAllChildrenResult;
 #else
-        return removeAllChildrenWithScriptAssertion(source, children, deferChildrenChanged);
+        return removeAllChildrenWithScriptAssertion(source, children, deferChildrenChanged, mutationSource);
 #endif
 }
 
-ALWAYS_INLINE auto ContainerNode::removeAllChildrenWithScriptAssertion(ChildChange::Source source, NodeVector& children, DeferChildrenChanged deferChildrenChanged) -> RemoveAllChildrenResult
+ALWAYS_INLINE auto ContainerNode::removeAllChildrenWithScriptAssertion(ChildChange::Source source, NodeVector& children, DeferChildrenChanged deferChildrenChanged, const MutationSource mutationSource) -> RemoveAllChildrenResult
 {
     ASSERT(children.isEmpty());
     collectChildNodes(*this, children);
@@ -143,7 +143,7 @@ ALWAYS_INLINE auto ContainerNode::removeAllChildrenWithScriptAssertion(ChildChan
 
     disconnectSubframesIfNeeded(*this, SubframeDisconnectPolicy::DescendantsOnly);
 
-    ContainerNode::ChildChange childChange { ChildChange::Type::AllChildrenRemoved, nullptr, nullptr, nullptr, source, ContainerNode::ChildChange::AffectsElements::Unknown };
+    ContainerNode::ChildChange childChange { ChildChange::Type::AllChildrenRemoved, nullptr, nullptr, nullptr, source, ContainerNode::ChildChange::AffectsElements::Unknown, mutationSource };
 
     bool hadElementChild = false;
 
@@ -188,7 +188,7 @@ ALWAYS_INLINE auto ContainerNode::removeAllChildrenWithScriptAssertion(ChildChan
     return { treeSize, hadElementChild ? DidRemoveElements::Yes : DidRemoveElements::No, canDelayNodeDeletion };
 }
 
-static ContainerNode::ChildChange makeChildChangeForRemoval(Node& childToRemove, ContainerNode::ChildChange::Source source)
+static ContainerNode::ChildChange makeChildChangeForRemoval(Node& childToRemove, ContainerNode::ChildChange::Source source, const MutationSource mutationSource)
 {
     auto changeType = [&] {
         if (is<Element>(childToRemove))
@@ -204,11 +204,12 @@ static ContainerNode::ChildChange makeChildChangeForRemoval(Node& childToRemove,
         ElementTraversal::previousSibling(childToRemove),
         ElementTraversal::nextSibling(childToRemove),
         source,
-        changeType == ContainerNode::ChildChange::Type::ElementRemoved ? ContainerNode::ChildChange::AffectsElements::Yes : ContainerNode::ChildChange::AffectsElements::No
+        changeType == ContainerNode::ChildChange::Type::ElementRemoved ? ContainerNode::ChildChange::AffectsElements::Yes : ContainerNode::ChildChange::AffectsElements::No,
+        mutationSource
     };
 }
 
-ALWAYS_INLINE bool ContainerNode::removeNodeWithScriptAssertion(Node& childToRemove, ChildChange::Source source)
+ALWAYS_INLINE bool ContainerNode::removeNodeWithScriptAssertion(Node& childToRemove, ChildChange initialChildChange)
 {
     Ref protectedChildToRemove { childToRemove };
     ASSERT_WITH_SECURITY_IMPLICATION(childToRemove.parentNode() == this);
@@ -218,18 +219,18 @@ ALWAYS_INLINE bool ContainerNode::removeNodeWithScriptAssertion(Node& childToRem
     }
 
     ASSERT_WITH_SECURITY_IMPLICATION(ScriptDisallowedScope::InMainThread::isEventDispatchAllowedInSubtree(childToRemove));
-    if (source == ChildChange::Source::API) {
+    if (initialChildChange.source == ChildChange::Source::API) {
         childToRemove.notifyMutationObserversNodeWillDetach();
         dispatchChildRemovalEvents(protectedChildToRemove);
         if (childToRemove.parentNode() != this)
             return false;
     }
 
-    if (source == ChildChange::Source::Parser) {
+    if (initialChildChange.source == ChildChange::Source::Parser) {
         // FIXME: Merge these two code paths. It's a bug in the parser not to update connectedSubframeCount in time.
         disconnectSubframesIfNeeded(*this, SubframeDisconnectPolicy::DescendantsOnly);
     } else {
-        ASSERT(source == ChildChange::Source::API);
+        ASSERT(initialChildChange.source == ChildChange::Source::API);
         if (auto containerChild = dynamicDowncast<ContainerNode>(childToRemove))
             disconnectSubframesIfNeeded(*containerChild, SubframeDisconnectPolicy::RootAndDescendants);
     }
@@ -237,7 +238,7 @@ ALWAYS_INLINE bool ContainerNode::removeNodeWithScriptAssertion(Node& childToRem
     if (childToRemove.parentNode() != this)
         return false;
 
-    auto childChange = makeChildChangeForRemoval(childToRemove, source);
+    auto childChange = makeChildChangeForRemoval(childToRemove, initialChildChange.source, initialChildChange.mutationSource);
 
     RemovedSubtreeObservability subtreeObservability;
     {
@@ -260,7 +261,7 @@ ALWAYS_INLINE bool ContainerNode::removeNodeWithScriptAssertion(Node& childToRem
         subtreeObservability = notifyChildNodeRemoved(*this, childToRemove).removedSubtreeObservability;
     }
 
-    if (source == ChildChange::Source::API && subtreeObservability == RemovedSubtreeObservability::MaybeObservableByRefPtr)
+    if (childChange.source == ChildChange::Source::API && subtreeObservability == RemovedSubtreeObservability::MaybeObservableByRefPtr)
         willCreatePossiblyOrphanedTreeByRemoval(childToRemove);
 
     ASSERT_WITH_SECURITY_IMPLICATION(!document().selection().selection().isOrphan());
@@ -273,10 +274,10 @@ ALWAYS_INLINE bool ContainerNode::removeNodeWithScriptAssertion(Node& childToRem
 
 enum class ReplacedAllChildren { No, YesIncludingElements, YesNotIncludingElements };
 
-static ContainerNode::ChildChange makeChildChangeForInsertion(ContainerNode& containerNode, Node& child, Node* beforeChild, ContainerNode::ChildChange::Source source, ReplacedAllChildren replacedAllChildren)
+static ContainerNode::ChildChange makeChildChangeForInsertion(ContainerNode& containerNode, Node& child, Node* beforeChild, ContainerNode::ChildChange::Source source, ReplacedAllChildren replacedAllChildren, const MutationSource mutationSource)
 {
     if (replacedAllChildren != ReplacedAllChildren::No)
-        return { ContainerNode::ChildChange::Type::AllChildrenReplaced, nullptr, nullptr, nullptr, source, replacedAllChildren == ReplacedAllChildren::YesIncludingElements ? ContainerNode::ChildChange::AffectsElements::Yes : ContainerNode::ChildChange::AffectsElements::No };
+        return { ContainerNode::ChildChange::Type::AllChildrenReplaced, nullptr, nullptr, nullptr, source, replacedAllChildren == ReplacedAllChildren::YesIncludingElements ? ContainerNode::ChildChange::AffectsElements::Yes : ContainerNode::ChildChange::AffectsElements::No, mutationSource };
 
     auto changeType = [&] {
         if (is<Element>(child))
@@ -293,7 +294,8 @@ static ContainerNode::ChildChange makeChildChangeForInsertion(ContainerNode& con
         beforeChild ? ElementTraversal::previousSibling(*beforeChild) : ElementTraversal::lastChild(containerNode),
         !beforeChild || beforeChildElement ? beforeChildElement : ElementTraversal::nextSibling(*beforeChild),
         source,
-        changeType == ContainerNode::ChildChange::Type::ElementInserted ? ContainerNode::ChildChange::AffectsElements::Yes : ContainerNode::ChildChange::AffectsElements::No
+        changeType == ContainerNode::ChildChange::Type::ElementInserted ? ContainerNode::ChildChange::AffectsElements::Yes : ContainerNode::ChildChange::AffectsElements::No,
+        mutationSource
     };
 }
 
@@ -301,14 +303,15 @@ enum class ClonedChildIncludesElements { No, Yes };
 static ContainerNode::ChildChange makeChildChangeForCloneInsertion(ClonedChildIncludesElements clonedChildIncludesElements)
 {
     return { ContainerNode::ChildChange::Type::AllChildrenReplaced, nullptr, nullptr, nullptr, ContainerNode::ChildChange::Source::Clone,
-        clonedChildIncludesElements == ClonedChildIncludesElements::Yes ? ContainerNode::ChildChange::AffectsElements::Yes : ContainerNode::ChildChange::AffectsElements::No };
+        clonedChildIncludesElements == ClonedChildIncludesElements::Yes ? ContainerNode::ChildChange::AffectsElements::Yes : ContainerNode::ChildChange::AffectsElements::No,
+        MutationSource::Regular };
 }
 
 template<typename DOMInsertionWork>
 static ALWAYS_INLINE void executeNodeInsertionWithScriptAssertion(ContainerNode& containerNode, Node& child, Node* beforeChild,
-    ContainerNode::ChildChange::Source source, ReplacedAllChildren replacedAllChildren, NOESCAPE const DOMInsertionWork& doNodeInsertion)
+    ContainerNode::ChildChange::Source source, ReplacedAllChildren replacedAllChildren, NOESCAPE const DOMInsertionWork& doNodeInsertion, const MutationSource mutationSource = MutationSource::Regular)
 {
-    auto childChange = makeChildChangeForInsertion(containerNode, child, beforeChild, source, replacedAllChildren);
+    auto childChange = makeChildChangeForInsertion(containerNode, child, beforeChild, source, replacedAllChildren, mutationSource);
 
     NodeVector postInsertionNotificationTargets;
     {
@@ -735,7 +738,7 @@ LayoutRect ContainerNode::absoluteEventHandlerBounds(bool& /* includesFixedPosit
     return LayoutRect();
 }
 
-ExceptionOr<void> ContainerNode::removeChild(Node& oldChild)
+ExceptionOr<void> ContainerNode::removeChild(Node& oldChild, const MutationSource mutationSource)
 {
     // Check that this node is not "floating".
     // If it is, it can be deleted as a side effect of sending mutation events.
@@ -747,8 +750,10 @@ ExceptionOr<void> ContainerNode::removeChild(Node& oldChild)
     // NotFoundError: Raised if oldChild is not a child of this node.
     if (oldChild.parentNode() != this)
         return Exception { ExceptionCode::NotFoundError };
-
-    if (!removeNodeWithScriptAssertion(oldChild, ChildChange::Source::API))
+    ChildChange childChange;
+    childChange.source = ChildChange::Source::API;
+    childChange.mutationSource = mutationSource;
+    if (!removeNodeWithScriptAssertion(oldChild, childChange))
         return Exception { ExceptionCode::NotFoundError };
 
     rebuildSVGExtensionsElementsIfNecessary();
@@ -796,7 +801,9 @@ void ContainerNode::removeBetween(Node* previousChild, Node* nextChild, Node& ol
 
 void ContainerNode::parserRemoveChild(Node& oldChild)
 {
-    removeNodeWithScriptAssertion(oldChild, ChildChange::Source::Parser);
+    ChildChange childChange;
+    childChange.source = ChildChange::Source::Parser;
+    removeNodeWithScriptAssertion(oldChild, childChange);
 }
 
 // https://dom.spec.whatwg.org/#concept-node-replace-all
@@ -846,20 +853,20 @@ inline void ContainerNode::rebuildSVGExtensionsElementsIfNecessary()
 
 // this differs from other remove functions because it forcibly removes all the children,
 // regardless of read-only status or event exceptions, e.g.
-void ContainerNode::removeChildren()
+void ContainerNode::removeChildren(const MutationSource mutationSource)
 {
     if (!m_firstChild)
         return;
 
     Ref protectedThis { *this };
     NodeVector removedChildren;
-    removeAllChildrenWithScriptAssertionMaybeAsync(ChildChange::Source::API, removedChildren, DeferChildrenChanged::No);
+    removeAllChildrenWithScriptAssertionMaybeAsync(ChildChange::Source::API, removedChildren, DeferChildrenChanged::No, mutationSource);
 
     rebuildSVGExtensionsElementsIfNecessary();
     dispatchSubtreeModifiedEvent();
 }
 
-ExceptionOr<void> ContainerNode::appendChild(Node& newChild)
+ExceptionOr<void> ContainerNode::appendChild(Node& newChild, const MutationSource mutationSource)
 {
     // Check that this node is not "floating".
     // If it is, it can be deleted as a side effect of sending mutation events.
@@ -870,10 +877,10 @@ ExceptionOr<void> ContainerNode::appendChild(Node& newChild)
     if (validityCheckResult.hasException())
         return validityCheckResult.releaseException();
 
-    return appendChildWithoutPreInsertionValidityCheck(newChild);
+    return appendChildWithoutPreInsertionValidityCheck(newChild, mutationSource);
 }
 
-ExceptionOr<void> ContainerNode::appendChildWithoutPreInsertionValidityCheck(Node& newChild)
+ExceptionOr<void> ContainerNode::appendChildWithoutPreInsertionValidityCheck(Node& newChild, const MutationSource mutationSource)
 {
     Ref protectedThis { *this };
 
@@ -907,7 +914,7 @@ ExceptionOr<void> ContainerNode::appendChildWithoutPreInsertionValidityCheck(Nod
         executeNodeInsertionWithScriptAssertion(*this, child.get(), nullptr, ChildChange::Source::API, ReplacedAllChildren::No, [&] {
             child->setTreeScopeRecursively(treeScope());
             appendChildCommon(child);
-        });
+        }, mutationSource);
     }
 
     dispatchSubtreeModifiedEvent();
@@ -996,7 +1003,7 @@ void ContainerNode::parserNotifyChildrenChanged()
     ASSERT(hasHeldBackChildrenChanged());
     clearHasHeldBackChildrenChanged();
     childrenChanged(ChildChange { ContainerNode::ChildChange::Type::AllChildrenReplaced, nullptr, nullptr, nullptr, ChildChange::Source::Parser,
-        firstElementChild() ? ChildChange::AffectsElements::Yes : ChildChange::AffectsElements::No });
+        firstElementChild() ? ChildChange::AffectsElements::Yes : ChildChange::AffectsElements::No, MutationSource::InnerHTMLOnCachedContainer });
 }
 
 ExceptionOr<void> ContainerNode::appendChild(ChildChange::Source source, Node& newChild)
@@ -1022,6 +1029,8 @@ void ContainerNode::childrenChanged(const ChildChange& change)
     if (change.source == ChildChange::Source::API && change.type != ChildChange::Type::TextChanged)
         document->updateRangesAfterChildrenChanged(*this);
 
+    if (change.mutationSource == MutationSource::Regular)
+        setDidMutateSubtreeAfterSetInnerHTMLOnAncestors();
     if (change.affectsElements == ChildChange::AffectsElements::Yes)
         invalidateNodeListAndCollectionCachesInAncestors();
     else if (change.type != ChildChange::Type::TextChanged) {
@@ -1036,6 +1045,24 @@ void ContainerNode::childrenChanged(const ChildChange& change)
 }
 
 static constexpr size_t cloneMaxDepth = 1024;
+
+void ContainerNode::cloneChildNodesFast(Document& document, CustomElementRegistry* fallbackRegistry, ContainerNode& clone, size_t currentDepth) const
+{
+    if (currentDepth >= cloneMaxDepth)
+        return;
+
+    for (RefPtr child = firstChild(); child; child = child->nextSibling()) {
+        Ref clonedChild = child->cloneNodeInternal(document, CloningOperation::SelfWithTemplateContent, fallbackRegistry);
+        executeParserNodeInsertionIntoIsolatedTreeWithoutNotifyingParent(clone, clonedChild.get(), [&] {
+            clone.appendChildCommon(clonedChild);
+            clonedChild->setTreeScopeRecursively(clone.treeScope());
+            clonedChild->updateAncestorConnectedSubframeCountForInsertion();
+        });
+
+        if (RefPtr childAsContainerNode = dynamicDowncast<ContainerNode>(*child))
+            childAsContainerNode->cloneChildNodesFast(document, fallbackRegistry, downcast<ContainerNode>(clonedChild.get()), currentDepth + 1);
+    }
+}
 
 void ContainerNode::cloneChildNodes(Document& document, CustomElementRegistry* fallbackRegistry, ContainerNode& clone, size_t currentDepth) const
 {

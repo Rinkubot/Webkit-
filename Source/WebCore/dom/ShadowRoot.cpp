@@ -38,6 +38,7 @@
 #include "ExceptionCode.h"
 #include "FrameDestructionObserverInlines.h"
 #include "GetHTMLOptions.h"
+#include "HTMLDocumentParserFastPath.h"
 #include "HTMLSlotElement.h"
 #if ENABLE(PICTURE_IN_PICTURE_API)
 #include "NotImplemented.h"
@@ -238,7 +239,11 @@ ExceptionOr<void> ShadowRoot::replaceChildrenWithMarkup(const String& markup, Op
     auto fragment = createFragmentForInnerOuterHTML(*protectedHost(), markup, policy, customElementRegistry());
     if (fragment.hasException())
         return fragment.releaseException();
-    return replaceChildrenWithFragment(*this, fragment.releaseReturnValue());
+    bool usedFastPath = fragment.returnValue()->wasParsedWithFastPath();
+    auto result = replaceChildrenWithFragment(*this, fragment.releaseReturnValue(), MutationSource::InnerHTMLOnCachedContainer);
+    if (!result.hasException() && usedFastPath)
+        updateInnerHTMLPrefixCache(document(), markup, *this, *protectedHost());
+    return result;
 }
 
 ExceptionOr<void> ShadowRoot::setHTMLUnsafe(Variant<RefPtr<TrustedHTML>, String>&& html)
