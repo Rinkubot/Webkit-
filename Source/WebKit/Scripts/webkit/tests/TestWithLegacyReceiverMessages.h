@@ -559,6 +559,32 @@ private:
     const WebCore::PlatformLayerIdentifier& m_videoLayerID;
 };
 
+class OpaqueTypeSecurityAssertion {
+public:
+    using Arguments = std::tuple<NotDispatchableFromWebContent>;
+
+    static IPC::MessageName name() { return IPC::MessageName::TestWithLegacyReceiver_OpaqueTypeSecurityAssertion; }
+    static constexpr bool isSync = false;
+    static constexpr bool canDispatchOutOfOrder = false;
+    static constexpr bool replyCanDispatchOutOfOrder = false;
+    static constexpr bool deferSendingIfSuspended = false;
+
+    explicit OpaqueTypeSecurityAssertion(const NotDispatchableFromWebContent& param)
+        : m_param(param)
+    {
+    }
+
+    template<typename Encoder>
+    void encode(Encoder& encoder)
+    {
+        RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(!isInWebProcess());
+        SUPPRESS_FORWARD_DECL_ARG encoder << m_param;
+    }
+
+private:
+    SUPPRESS_FORWARD_DECL_MEMBER const NotDispatchableFromWebContent& m_param;
+};
+
 #if PLATFORM(MAC)
 class DidCreateWebProcessConnection {
 public:

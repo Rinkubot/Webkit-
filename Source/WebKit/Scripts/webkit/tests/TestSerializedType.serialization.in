@@ -355,6 +355,10 @@ NSNull wrapped by CoreIPCNull
     bool left();
 }
 
+class WebCore::OpaqueTypeObject {
+    NotDispatchableFromWebContent member
+}
+
 using WebCore::ConditionalVariant = Variant<
     int,
 #if USE(CHAR)

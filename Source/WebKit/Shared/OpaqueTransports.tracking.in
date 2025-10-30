@@ -1,0 +1,277 @@
+# This file tracks Opaque Data Type usage in CoreIPC in 4 places:
+# MessageParam - in a message parameter
+# MessageParamReply - in a message reply parameter
+# AliasParam - in a using statemment in a serialization.in file
+# StructureParam - in a stucture in a serialization.in file
+
+# Testing items
+[Legacy] MessageParam TestWithLegacyReceiver.DidCreateWebProcessConnection connectionIdentifier MachSendRight
+[Legacy] MessageParam TestWithoutAttributes.DidCreateWebProcessConnection connectionIdentifier MachSendRight
+[Legacy] MessageParam TestWithStream.SendMachSendRight a1 MachSendRight
+[Legacy] MessageParamReply TestWithStream.ReceiveMachSendRight r1 MachSendRight
+[Legacy] MessageParam TestWithStream.SendAndReceiveMachSendRight a1 MachSendRight
+[Legacy] MessageParamReply TestWithStream.SendAndReceiveMachSendRight r1 MachSendRight
+[NotDispatchableFromWebContent] MessageParam TestWithLegacyReceiver.OpaqueTypeSecurityAssertion param NotDispatchableFromWebContent
+[NotDispatchableFromWebContent] MessageParam TestWithoutAttributes.OpaqueTypeSecurityAssertion param NotDispatchableFromWebContent
+[NotDispatchableFromWebContent] StructureParam WebCore::OpaqueTypeObject.member NotDispatchableFromWebContent
+
+# Real items
+[Legacy] MessageParamReply DownloadProxy.DecideDestinationWithSuggestedFilename activityAccessToken std::span<const uint8_t>
+[Legacy] MessageParamReply DownloadProxy.DecideDestinationWithSuggestedFilename placeholderBookmarkData std::span<const uint8_t>
+[Legacy] MessageParam DownloadProxy.DidFail resumeData std::span<const uint8_t>
+[Legacy] MessageParam DownloadProxy.DidReceiveFinalURL bookmarkData std::span<const uint8_t>
+[Legacy] MessageParam DownloadProxy.DidReceivePlaceholderURL bookmarkData std::span<const uint8_t>
+[Legacy] MessageParam DrawingArea.UpdateGeometry fencePort MachSendRight
+[Legacy] MessageParam GPUConnectionToWebProcess.UpdateSampleBufferDisplayLayerBoundsAndPosition fence std::optional<MachSendRightAnnotated>
+[Legacy] MessageParam GPUProcess.ResolveBookmarkDataForCacheDirectory bookmarkData std::span<const uint8_t>
+[Legacy] MessageParam LegacyCustomProtocolManager.DidLoadData data std::span<const uint8_t>
+[Legacy] MessageParam LibWebRTCCodecs.CompletedEncoding data std::span<const uint8_t>
+[Legacy] MessageParam LibWebRTCCodecs.SetEncodingConfiguration description std::span<const uint8_t>
+[Legacy] MessageParam LibWebRTCCodecsProxy.DecodeFrame data std::span<const uint8_t>
+[Legacy] MessageParam LibWebRTCCodecsProxy.SetDecoderFormatDescription description std::span<const uint8_t>
+[Legacy] MessageParam LibWebRTCNetwork.SignalReadPacket data std::span<const uint8_t>
+[Legacy] MessageParam LogStream.LogOnBehalfOfWebContent logCategory std::span<const uint8_t>
+[Legacy] MessageParam LogStream.LogOnBehalfOfWebContent logChannel std::span<const uint8_t>
+[Legacy] MessageParam LogStream.LogOnBehalfOfWebContent logString std::span<const uint8_t>
+[Legacy] MessageParam MediaPlayerPrivateRemote.AddDataCue data std::span<const uint8_t>
+[Legacy] MessageParam MediaPlayerPrivateRemote.InitializationDataEncountered initData std::span<const uint8_t>
+[Legacy] MessageParam MediaPlayerPrivateRemote.MediaPlayerKeyNeeded message std::span<const uint8_t>
+[Legacy] MessageParam MediaPlayerPrivateRemote.ParseWebVTTCueData data std::span<const uint8_t>
+[Legacy] MessageParam NetworkConnectionToWebProcess.NavigatorSubscribeToPushService applicationServerKey Vector<uint8_t>
+[Legacy] MessageParamReply NetworkConnectionToWebProcess.PerformSynchronousLoad data Vector<uint8_t>
+[Legacy] MessageParamReply NetworkProcess.CancelDownload resumeData std::span<const uint8_t>
+[Legacy] MessageParam NetworkProcess.PublishDownloadProgress activityAccessToken std::span<const uint8_t>
+[Legacy] MessageParam NetworkProcess.PublishDownloadProgress bookmarkData std::span<const uint8_t>
+[Legacy] MessageParam NetworkProcess.ResumeDownload activityAccessToken std::span<const uint8_t>
+[Legacy] MessageParam NetworkProcess.ResumeDownload resumeData std::span<const uint8_t>
+[Legacy] MessageParam NetworkProcess.SetProxyConfigData proxyConfigurations Vector<std::pair<Vector<uint8_t>, std::optional<WTF::UUID>>>
+[Legacy] MessageParam NetworkProcessProxy.DataTaskDidReceiveData data std::span<const uint8_t>
+[Legacy] MessageParam NetworkRTCProvider.SendToSocket data std::span<const uint8_t>
+[Legacy] MessageParam NetworkSocketChannel.SendData data std::span<const uint8_t>
+[Legacy] MessageParam NetworkSocketChannel.SendString message std::span<const uint8_t>
+[Legacy] MessageParam NetworkStorageManager.ExecuteCommandForWritable dataBytes std::span<const uint8_t>
+[Legacy] MessageParam NetworkTransportSession.SendDatagram datagram std::span<const uint8_t>
+[Legacy] MessageParam NetworkTransportSession.StreamSendBytes bytes std::span<const uint8_t>
+[Legacy] MessageParam PushClientConnection.SubscribeToPushService vapidPublicKey Vector<uint8_t>
+[Legacy] MessageParam RemoteAudioVideoRendererProxyManager.SetVideoLayerSizeFenced sendRightAnnotated MachSendRightAnnotated
+[Legacy] MessageParam RemoteBuffer.CopyWithCopy data Vector<uint8_t>
+[Legacy] MessageParamReply RemoteBuffer.GetMappedRange data std::optional<Vector<uint8_t>>
+[Legacy] MessageParamReply RemoteCompositorIntegration.RecreateRenderBuffers renderBuffers Vector<MachSendRight>
+[Legacy] MessageParamReply RemoteGPU.CreateModelBacking renderBuffers Vector<MachSendRight>
+[Legacy] MessageParam RemoteGraphicsContextGL.BufferData1 data std::span<const uint8_t>
+[Legacy] MessageParam RemoteGraphicsContextGL.BufferSubData data std::span<const uint8_t>
+[ProvenUnstructuredData='Pixel buffer data'] MessageParam RemoteGraphicsContextGL.CompressedTexImage2D0 data std::span<const uint8_t>
+[Legacy] MessageParam RemoteGraphicsContextGL.CompressedTexImage3D0 data std::span<const uint8_t>
+[Legacy] MessageParam RemoteGraphicsContextGL.CompressedTexSubImage2D0 data std::span<const uint8_t>
+[Legacy] MessageParam RemoteGraphicsContextGL.CompressedTexSubImage3D0 data std::span<const uint8_t>
+[Legacy] MessageParamReply RemoteGraphicsContextGL.GetBufferSubDataInline data std::span<const uint8_t>
+[Legacy] MessageParamReply RemoteGraphicsContextGL.PrepareForDisplay displayBuffer MachSendRight
+[Legacy] MessageParamReply RemoteGraphicsContextGL.ReadPixelsInline data std::span<const uint8_t>
+[ProvenUnstructuredData='Pixel buffer data'] MessageParam RemoteGraphicsContextGL.TexImage2D0 pixels std::span<const uint8_t>
+[ProvenUnstructuredData='Pixel buffer data'] MessageParam RemoteGraphicsContextGL.TexImage3D0 pixels std::span<const uint8_t>
+[ProvenUnstructuredData='Pixel buffer data'] MessageParam RemoteGraphicsContextGL.TexSubImage2D0 pixels std::span<const uint8_t>
+[ProvenUnstructuredData='Pixel buffer data'] MessageParam RemoteGraphicsContextGL.TexSubImage3D0 pixels std::span<const uint8_t>
+[Legacy] MessageParamReply RemoteMediaPlayerProxy.NativeImageForCurrentTime sendRight std::optional<MachSendRight>
+[Legacy] MessageParam RemoteMediaPlayerProxy.SetVideoLayerSizeFenced sendRightAnnotated MachSendRightAnnotated
+[Legacy] MessageParam RemoteQueue.WriteBufferWithCopy data Vector<uint8_t>
+[Legacy] MessageParam RemoteQueue.WriteTextureWithCopy data Vector<uint8_t>
+[Legacy] MessageParam RemoteXRProjectionLayer.StartFrame colorBuffer MachSendRight
+[Legacy] MessageParam RemoteXRProjectionLayer.StartFrame completionSyncEvent MachSendRight
+[Legacy] MessageParam RemoteXRProjectionLayer.StartFrame depthBuffer MachSendRight
+[Legacy] MessageParam RTCDataChannelRemoteManager.ReceiveData data std::span<const uint8_t>
+[Legacy] MessageParam RTCDataChannelRemoteManager.SendData text std::span<const uint8_t>
+[Legacy] MessageParam RTCDataChannelRemoteManagerProxy.ReceiveData data std::span<const uint8_t>
+[Legacy] MessageParam RTCDataChannelRemoteManagerProxy.SendData text std::span<const uint8_t>
+[Legacy] MessageParamReply UserMediaCaptureManagerProxy.TakePhoto result Expected<std::pair<Vector<uint8_t>, String>, String>
+[Legacy] MessageParam VideoPresentationManager.SetVideoLayerFrameFenced sendRightAnnotated MachSendRightAnnotated
+[Legacy] MessageParam WebPage.BindRemoteAccessibilityFrames dataToken Vector<uint8_t>
+[Legacy] MessageParamReply WebPage.BindRemoteAccessibilityFrames token Vector<uint8_t>
+[Legacy] MessageParam WebPage.DidChooseFilesForOpenPanelWithDisplayStringAndIcon iconData std::span<const uint8_t>
+[Legacy] MessageParam WebPage.GetInformationFromImageData imageData Vector<uint8_t>
+[Legacy] MessageParam WebPage.InsertMultiRepresentationHEIC data std::span<const uint8_t>
+[Legacy] MessageParam WebPage.LoadDataInFrame data std::span<const uint8_t>
+[Legacy] MessageParamReply WebPage.OpenPDFWithPreview data std::span<const uint8_t>
+[Legacy] MessageParam WebPage.RegisterUIProcessAccessibilityTokens elementToken std::span<const uint8_t>
+[Legacy] MessageParam WebPage.RegisterUIProcessAccessibilityTokens windowToken std::span<const uint8_t>
+[Legacy] MessageParam WebPage.ReplaceImageForRemoveBackground data std::span<const uint8_t>
+[Legacy] MessageParam WebPage.ReplaceSelectionWithPasteboardData data std::span<const uint8_t>
+[Legacy] MessageParamReply WebPage.SavePDF data std::span<const uint8_t>
+[Legacy] MessageParam WebPage.SetObscuredContentInsetsFenced machSendRight MachSendRight
+[Legacy] MessageParam WebPageProxy.BindRemoteAccessibilityFrames dataToken Vector<uint8_t>
+[Legacy] MessageParamReply WebPageProxy.BindRemoteAccessibilityFrames token Vector<uint8_t>
+[Legacy] MessageParam WebPageProxy.DidFinishLoadingDataForCustomContentProvider data std::span<const uint8_t>
+[Legacy] MessageParamReply WebPageProxy.LoadSynchronousURLSchemeTask data Vector<uint8_t>
+[Legacy] MessageParamReply WebPageProxy.ModelElementSizeDidChange result Expected<MachSendRight, WebCore::ResourceError>
+[Legacy] MessageParam WebPageProxy.RegisterWebProcessAccessibilityToken data std::span<const uint8_t>
+[Legacy] MessageParam WebPageProxy.RelayAccessibilityNotification notificationData std::span<const uint8_t>
+[Legacy] MessageParamReply WebPageProxy.SerializeAndWrapCryptoKey wrappedKey std::optional<Vector<uint8_t>>
+[Legacy] MessageParamReply WebPageProxy.UnwrapCryptoKey key std::optional<Vector<uint8_t>>
+[Legacy] MessageParam WebProcess.BindAccessibilityFrameWithData data std::span<const uint8_t>
+[Legacy] MessageParam WebProcess.SetInjectedBundleParameter value std::span<const uint8_t>
+[Legacy] MessageParam WebProcess.SetInjectedBundleParameters parameters std::span<const uint8_t>
+[Legacy] MessageParamReply WebProcessProxy.SerializeAndWrapCryptoKey wrappedKey std::optional<Vector<uint8_t>>
+[Legacy] MessageParamReply WebProcessProxy.UnwrapCryptoKey key std::optional<Vector<uint8_t>>
+[Legacy] MessageParam WebSocketChannel.DidReceiveBinaryData data std::span<const uint8_t>
+[Legacy] MessageParam WebSWContextManagerConnection.FirePushEvent data std::optional<std::span<const uint8_t>>
+[Legacy] MessageParam WebSWServerConnection.SubscribeToPushService applicationServerKey Vector<uint8_t>
+[Legacy] MessageParam WebTransportSession.ReceiveDatagram datagram std::span<const uint8_t>
+[Legacy] MessageParam WebTransportSession.StreamReceiveBytes bytes std::span<const uint8_t>
+[Legacy] AliasParam FileSystem::Salt std::array<uint8_t, 8>
+[Legacy] AliasParam WebCore::GraphicsContextGL::ExternalSyncSource std::tuple<MachSendRight, uint64_t>
+[Legacy] AliasParam WebKit::CFObjectValue Variant<std::nullptr_t, WebKit::CoreIPCCFArray, WebKit::CoreIPCBoolean, WebKit::CoreIPCCFCharacterSet, WebKit::CoreIPCData, WebKit::CoreIPCDate, WebKit::CoreIPCCFDictionary, WebKit::CoreIPCNull, WebKit::CoreIPCNumber, WebKit::CoreIPCString, WebKit::CoreIPCCFURL, WebKit::CoreIPCSecCertificate, WebKit::CoreIPCSecTrust, WebKit::CoreIPCCGColorSpace, WebCore::Color, WebKit::CoreIPCSecAccessControl>
+[Legacy] AliasParam WebKit::CoreIPCCFDictionary::KeyType Variant<WebKit::CoreIPCCFArray, WebKit::CoreIPCBoolean, WebKit::CoreIPCCFCharacterSet, WebKit::CoreIPCData, WebKit::CoreIPCDate, WebKit::CoreIPCCFDictionary, WebKit::CoreIPCNull, WebKit::CoreIPCNumber, WebKit::CoreIPCString, WebKit::CoreIPCCFURL>
+[Legacy] AliasParam WebKit::CoreIPCNSURLRequestData::BodyParts Variant<WebKit::CoreIPCString, WebKit::CoreIPCData>
+[Legacy] AliasParam WebKit::CoreIPCSecTrustData::ExceptionType Vector<std::pair<WebKit::CoreIPCString, Variant<WebKit::CoreIPCNumber, WebKit::CoreIPCData, bool>>>
+[Legacy] AliasParam WebKit::CoreIPCSecTrustData::PolicyArrayOfData Vector<WebKit::CoreIPCData>
+[Legacy] AliasParam WebKit::ImageBufferBackendHandle Variant<WebCore::ShareableBitmapHandle, MachSendRight, WebCore::DynamicContentScalingDisplayList>
+[Legacy] AliasParam WebKit::ImageBufferBackendHandle Variant<WebCore::ShareableBitmapHandle, MachSendRight>
+[Legacy] AliasParam WebKit::ObjectValue WebKit::CoreIPCData
+[Legacy] AliasParam WebKit::PlistValue Variant<WebKit::CoreIPCPlistArray, WebKit::CoreIPCPlistDictionary, WebKit::CoreIPCString, WebKit::CoreIPCNumber, WebKit::CoreIPCDate, WebKit::CoreIPCData>
+[Legacy] AliasParam WebKit::SharedVideoFrame::Buffer Variant<std::nullptr_t, WebKit::RemoteVideoFrameReadReference, MachSendRight, WebCore::IntSize>
+[SerializationPolicyViolation='rdar://160898631 Adopt NotDispatchableFromWebContent'] StructureParam API::Data.span() std::span<const uint8_t>
+[Legacy] StructureParam IPC::ConnectionHandle.m_handle MachSendRight
+[Legacy] StructureParam IPC::Semaphore.createSendRight() MachSendRight
+[Legacy] StructureParam IPC::SharedFileHandle.toMachSendRight() MachSendRight
+[Legacy] StructureParam IPC::Signal.takeSendRight() MachSendRight
+[Legacy] StructureParam JSC::ArrayBuffer.toVector() Vector<uint8_t>
+[Legacy] StructureParam JSC::ArrayBufferContents.span() std::span<const uint8_t>
+[Legacy] StructureParam PlatformXR::FrameData::ExternalTexture.handle MachSendRight
+[Legacy] StructureParam PlatformXR::FrameData::LayerSetupData.completionSyncEvent MachSendRight
+[Legacy] StructureParam WebCore::BlobPart.m_dataOrURL Variant<Vector<uint8_t>, Ref<WebCore::SharedBuffer>, URL>
+[Legacy] StructureParam WebCore::BufferSource.span() std::span<const uint8_t>
+[Legacy] StructureParam WebCore::CertificateInfo.certificateChain() Vector<Vector<uint8_t>>
+[Legacy] StructureParam WebCore::ContentFilterUnblockHandler.webFilterEvaluatorData() Vector<uint8_t>
+[Legacy] StructureParam WebCore::CryptoKeyData.key std::optional<Vector<uint8_t>>
+[Legacy] StructureParam WebCore::DynamicContentScalingDisplayList.takeSurfaces() Vector<MachSendRight>
+[Legacy] StructureParam WebCore::FontPlatformDataAttributes.m_attributes RetainPtr<CFDictionaryRef>
+[Legacy] StructureParam WebCore::FontPlatformSerializedAttributes.featureSettings std::optional<RetainPtr<CFArrayRef>>
+[Legacy] StructureParam WebCore::FontPlatformSerializedAttributes.matrix std::optional<RetainPtr<CFDataRef>>
+[Legacy] StructureParam WebCore::FontPlatformSerializedCreationData.fontFaceData Vector<uint8_t>
+[Legacy] StructureParam WebCore::FormData.m_boundary Vector<uint8_t>
+[Legacy] StructureParam WebCore::FormDataElement.data Variant<Vector<uint8_t>, WebCore::FormDataElement::EncodedFileData, WebCore::FormDataElement::EncodedBlobData>
+[Legacy] StructureParam WebCore::FragmentedSharedBuffer.toIPCData() Variant<std::optional<WebCore::SharedMemoryHandle>, Vector<std::span<const uint8_t>>>
+[Legacy] StructureParam WebCore::GraphicsContextGLExternalImageSourceIOSurfaceHandle.handle MachSendRight
+[Legacy] StructureParam WebCore::GraphicsContextGLExternalImageSourceMTLSharedTextureHandle.handle MachSendRight
+[Legacy] StructureParam WebCore::HostingContext.sendRightAnnotated WTF::MachSendRightAnnotated
+[Legacy] StructureParam WebCore::MultiRepresentationHEICAttachmentData.data RetainPtr<CFDataRef>
+[Legacy] StructureParam WebCore::NotificationData.data Vector<uint8_t>
+[Legacy] StructureParam WebCore::ProcessIdentity.m_taskIdToken MachSendRight
+[Legacy] StructureParam WebCore::PushSubscriptionData.clientECDHPublicKey Vector<uint8_t>
+[Legacy] StructureParam WebCore::PushSubscriptionData.serverVAPIDPublicKey Vector<uint8_t>
+[Legacy] StructureParam WebCore::PushSubscriptionData.sharedAuthenticationSecret Vector<uint8_t>
+[Legacy] StructureParam WebCore::SerializedPlatformDataCueValue::Data.value Variant<std::nullptr_t, RetainPtr<NSString>, RetainPtr<NSDate>, RetainPtr<NSNumber>, RetainPtr<NSData>>
+[Legacy] StructureParam WebCore::SerializedScriptValue::Internals.data Vector<uint8_t>
+[Legacy] StructureParam WebCore::SharedMemoryHandle.m_handle MachSendRight
+[Legacy] StructureParam WebCore::SVGPathByteStream.bytes() Vector<unsigned char>
+[Legacy] StructureParam WebCore::TextAttachmentFileWrapper.data RetainPtr<CFDataRef>
+[Legacy] StructureParam WebCore::TextRecognitionResult.imageAnalysisData RetainPtr<NSData>
+[Legacy] StructureParam WebCore::ThreadSafeDataBufferImpl.m_data Vector<uint8_t>
+[Legacy] StructureParam WebCore::WebCodecsEncodedAudioChunkData.buffer Vector<uint8_t>
+[Legacy] StructureParam WebCore::WebCodecsEncodedVideoChunkData.buffer Vector<uint8_t>
+[Legacy] StructureParam WebCore::WrappedCryptoKey.encryptedKey Vector<uint8_t>
+[Legacy] StructureParam WebCore::WrappedCryptoKey.tag std::array<uint8_t, 16>
+[Legacy] StructureParam WebCore::WrappedCryptoKey.wrappedKEK std::array<uint8_t, 24>
+[Legacy] StructureParam WebKit::CoreIPCCFCharacterSet.dataReference() std::span<const uint8_t>
+[Legacy] StructureParam WebKit::CoreIPCCFURL.toVector() Vector<uint8_t>
+[Legacy] StructureParam WebKit::CoreIPCCVPixelBufferRef.m_sendRight MachSendRight
+[Legacy] StructureParam WebKit::CoreIPCData.dataReference() std::optional<std::span<const uint8_t>>
+[Legacy] StructureParam WebKit::CoreIPCError.userInfo() RetainPtr<CFDictionaryRef>
+[Legacy] StructureParam WebKit::CoreIPCNSURLProtectionSpaceData.distnames std::optional<Vector<WebKit::CoreIPCData>>
+[Legacy] StructureParam WebKit::CoreIPCNSURLRequestData.body std::optional<WebKit::CoreIPCData>
+[Legacy] StructureParam WebKit::CoreIPCPKSecureElementPass.ipcData() Vector<uint8_t>
+[Legacy] StructureParam WebKit::CoreIPCSecAccessControl.dataReference() std::span<const uint8_t>
+[Legacy] StructureParam WebKit::CoreIPCSecCertificate.dataReference() std::span<const uint8_t>
+[Legacy] StructureParam WebKit::CoreIPCSecKeychainItem.dataReference() std::span<const uint8_t>
+[Legacy] StructureParam WebKit::CoreIPCSecTrust.dataReference() std::span<const uint8_t>
+[Legacy] StructureParam WebKit::CoreIPCSecTrustData.anchors std::optional<Vector<WebKit::CoreIPCData>>
+[Legacy] StructureParam WebKit::CoreIPCSecTrustData.certificates Vector<WebKit::CoreIPCData>
+[Legacy] StructureParam WebKit::CoreIPCSecTrustData.chain Vector<WebKit::CoreIPCData>
+[Legacy] StructureParam WebKit::CoreIPCSecTrustData.responses std::optional<Vector<WebKit::CoreIPCData>>
+[Legacy] StructureParam WebKit::CoreIPCSecTrustData.scts std::optional<Vector<WebKit::CoreIPCData>>
+[Legacy] StructureParam WebKit::CoreIPCSecTrustData.trustedLogs std::optional<Vector<WebKit::CoreIPCData>>
+[Legacy] StructureParam WebKit::DDModel::DDReplaceVertices.buffer Vector<uint8_t>
+[Legacy] StructureParam WebKit::DDModel::DDUpdateMeshDescriptor.indices Vector<uint8_t>
+[Legacy] StructureParam WebKit::FrameState.stateObjectData std::optional<Vector<uint8_t>>
+[Legacy] StructureParam WebKit::HTTPBody::Element.data Variant<Vector<uint8_t>, WebKit::HTTPBody::Element::FileData, String>
+[Legacy] StructureParam WebKit::NetworkProcessCreationParameters.networkATSContext RetainPtr<CFDataRef>
+[Legacy] StructureParam WebKit::NetworkProcessCreationParameters.uiProcessCookieStorageIdentifier Vector<uint8_t>
+[Legacy] StructureParam WebKit::NetworkSessionCreationParameters.proxyConfigData std::optional<Vector<std::pair<Vector<uint8_t>, std::optional<WTF::UUID>>>>
+[Legacy] StructureParam WebKit::NetworkSessionCreationParameters.proxyConfiguration RetainPtr<CFDictionaryRef>
+[Legacy] StructureParam WebKit::RemoteLayerTreeTransaction::LayerCreationProperties::CustomData.sendRightAnnotated std::optional<WTF::MachSendRightAnnotated>
+[Legacy] StructureParam WebKit::RTCNetwork.description Vector<char>
+[Legacy] StructureParam WebKit::RTCNetwork.name Vector<char>
+[Legacy] StructureParam WebKit::RTCPacketOptions::SerializableData.srtpAuthKey std::span<const char>
+[Legacy] StructureParam WebKit::SandboxExtensionImpl.getSerializedFormat() std::span<const uint8_t>
+[Legacy] StructureParam WebKit::SecItemRequestData.m_attributesToMatch RetainPtr<CFDictionaryRef>
+[Legacy] StructureParam WebKit::SecItemRequestData.m_queryDictionary RetainPtr<CFDictionaryRef>
+[Legacy] StructureParam WebKit::WebProcessCreationParameters.networkATSContext RetainPtr<CFDataRef>
+[Legacy] StructureParam WebKit::WebPushD::WebPushDaemonConnectionConfiguration.hostAppAuditTokenData Vector<uint8_t>
+[Legacy] StructureParam WebKit::WebPushMessage.pushData std::optional<Vector<uint8_t>>
+[Legacy] StructureParam WebKit::WebRTCNetwork::SocketAddress.hostname Vector<char>
+[Legacy] StructureParam WebKit::WebsiteDataStoreParameters.uiProcessCookieStorageIdentifier Vector<uint8_t>
+[Legacy] StructureParam WTF::CString.span() std::span<const char>
+[Legacy] StructureParam WTF::MachSendRightAnnotated.data FixedVector<uint8_t>
+[Legacy] StructureParam WTF::MachSendRightAnnotated.sendRight MachSendRight
+[ProvenUnstructuredData='Pixel buffer data'] StructureParam WebCore::PixelBufferSourceView.bytes() std::span<const uint8_t>
+
+# GTK Specific
+[Legacy] StructureParam sk_sp<SkColorSpace>.dataReference() std::span<const uint8_t>
+[Legacy] StructureParam sk_sp<SkData>.dataReference() std::span<const uint8_t>
+[Legacy] StructureParam SkString.data() std::span<const char>
+
+# Shared Memory
+[Legacy] MessageParam ServiceWorkerDownloadTask.DidReceiveData data IPC::SharedBufferReference
+[Legacy] MessageParam ServiceWorkerFetchTask.DidReceiveData data IPC::SharedBufferReference
+[Legacy] MessageParamReply IPCStreamTester.SyncMessageReturningSharedMemory1 handle std::optional<WebCore::SharedMemory::Handle>
+[Legacy] MessageParam WebPasteboardProxy.TestIPCSharedMemory handle WebCore::SharedMemory::Handle
+[Legacy] MessageParam WebPageProxy.SaveImageToLibrary handle WebCore::SharedMemory::Handle
+[Legacy] MessageParam WebPageProxy.SetPromisedDataForImage imageHandle WebCore::SharedMemory::Handle
+[Legacy] MessageParam WebPageProxy.SetPromisedDataForImage archiveHandle WebCore::SharedMemory::Handle
+[Legacy] MessageParam WebPageProxy.RegisterAttachmentIdentifierFromData data IPC::SharedBufferReference
+[Legacy] MessageParam SourceBufferPrivateRemoteMessageReceiver.TakeOwnershipOfMemory remoteData WebCore::SharedMemory::Handle
+[Legacy] MessageParam RemoteVideoFrameObjectHeapProxyProcessor.SetSharedVideoFrameMemory storageHandle WebCore::SharedMemory::Handle
+[Legacy] MessageParam WebResourceLoader.DidReceiveData data IPC::SharedBufferReference
+[Legacy] MessageParam WebSWClientConnection.SetSWOriginTableSharedMemory handle WebCore::SharedMemory::Handle
+[Legacy] MessageParam WebSWClientConnection.NotifyRecordResponseBodyChunk data IPC::SharedBufferReference
+[Legacy] MessageParam WebProcess.ConsumeAudioComponentRegistrations registrationData IPC::SharedBufferReference
+[Legacy] MessageParamReply WebPage.GetContentsAsMHTMLData data IPC::SharedBufferReference
+[Legacy] MessageParamReply WebPage.GetMainResourceDataOfFrame buffer std::optional<IPC::SharedBufferReference>
+[Legacy] MessageParamReply WebPage.GetResourceDataFromFrame buffer std::optional<IPC::SharedBufferReference>
+[Legacy] MessageParamReply WebPage.GetWebArchiveOfFrame dataReference std::optional<IPC::SharedBufferReference>
+[Legacy] MessageParamReply WebPage.GetWebArchiveOfFrameWithFileName dataReference std::optional<IPC::SharedBufferReference>
+[Legacy] MessageParamReply WebPage.GetWebArchiveData dataReference std::optional<IPC::SharedBufferReference>
+[Legacy] MessageParamReply WebPage.GetAccessibilityTreeData dataReference std::optional<IPC::SharedBufferReference>
+[Legacy] MessageParamReply WebPage.DrawPagesForPrinting data std::optional<WebCore::SharedMemory::Handle>
+[Legacy] MessageParamReply WebPage.DrawPagesForPrintingDuringDOMPrintOperation data std::optional<WebCore::SharedMemory::Handle>
+[Legacy] MessageParamReply WebPage.DidGetLoadDecisionForIcon iconData IPC::SharedBufferReference
+[Legacy] MessageParam WebPage.UpdateAttachmentAttributes associatedElementData IPC::SharedBufferReference
+[Legacy] MessageParam WebPage.RestoreAppHighlightsAndScrollToIndex memoryHandles Vector<WebCore::SharedMemory::Handle>
+[Legacy] MessageParam VisitedLinkTableController.SetVisitedLinkTable handle WebCore::SharedMemory::Handle
+[Legacy] MessageParam RemoteGraphicsContext.SetSharedVideoFrameMemory storageHandle WebCore::SharedMemory::Handle
+[Legacy] MessageParam RemoteGraphicsContextGL.SetSharedVideoFrameMemory storageHandle WebCore::SharedMemory::Handle
+[Legacy] MessageParam RemoteGraphicsContextGL.GetBufferSubDataSharedMemory handle WebCore::SharedMemory::Handle
+[Legacy] MessageParam RemoteGraphicsContextGL.ReadPixelsSharedMemory handle WebCore::SharedMemory::Handle
+[Legacy] MessageParam RemoteImageBuffer.GetPixelBufferWithNewMemory handle WebCore::SharedMemory::Handle
+[Legacy] MessageParam RemoteBuffer.Copy data std::optional<WebCore::SharedMemory::Handle>
+[Legacy] MessageParam RemoteDevice.SetSharedVideoFrameMemory storageHandle WebCore::SharedMemory::Handle
+[Legacy] MessageParam RemoteQueue.WriteBuffer data std::optional<WebCore::SharedMemory::Handle>
+[Legacy] MessageParam RemoteQueue.WriteTexture dataHandle std::optional<WebCore::SharedMemory::Handle>
+[Legacy] MessageParam LibWebRTCCodecsProxy.SetSharedVideoFrameMemory storageHandle WebCore::SharedMemory::Handle
+[Legacy] MessageParam RemoteSampleBufferDisplayLayer.SetSharedVideoFrameMemory storageHandle WebCore::SharedMemory::Handle
+[Legacy] MessageParam GPUProcess.ConsumeAudioComponentRegistrations registrationData IPC::SharedBufferReference
+[Legacy] MessageParam RemoteImageDecoderAVFProxy.CreateDecoder data IPC::SharedBufferReference
+[Legacy] MessageParam RemoteImageDecoderAVFProxy.SetData data IPC::SharedBufferReference
+[Legacy] MessageParam RemoteAudioDestinationManager.CreateAudioDestination frameCount WebCore::SharedMemory::Handle
+[Legacy] MessageParam RemoteMediaResourceManager.DataReceived data IPC::SharedBufferReference
+[Legacy] MessageParamReply RemoteMediaResourceManager.DataReceived remoteData std::optional<WebCore::SharedMemory::Handle>
+[Legacy] MessageParam RemoteVideoFrameObjectHeap.SetSharedVideoFrameMemory storageHandle WebCore::SharedMemory::Handle
+[Legacy] MessageParam RemoteSourceBufferProxy.Append data IPC::SharedBufferReference
+[Legacy] AliasParam WebCore::SharedMemory::Handle WebCore::SharedMemoryHandle
+[Legacy] StructureParam WebKit::WebHitTestResultData.getImageSharedMemoryHandle() std::optional<WebCore::SharedMemoryHandle>
+[Legacy] StructureParam IPC::SharedBufferReference::SerializableBuffer.handle std::optional<WebCore::SharedMemory::Handle>
+[Legacy] StructureParam IPC::StreamServerConnectionHandle.buffer WebCore::SharedMemoryHandle
+[Legacy] StructureParam WebKit::ConsumerSharedCARingBufferHandle.memory WebCore::SharedMemoryHandle
+[Legacy] StructureParam WebKit::FullScreenMediaDetails.imageHandle std::optional<WebCore::SharedMemory::Handle>
+[Legacy] StructureParam WebKit::WebCompiledContentRuleListData.createDataHandle() std::optional<WebCore::SharedMemoryHandle>
+[Legacy] StructureParam WebCore::ShareableBitmapHandle.m_handle WebCore::SharedMemoryHandle
+[Legacy] StructureParam WebCore::ShareableResourceHandle.m_handle WebCore::SharedMemoryHandle

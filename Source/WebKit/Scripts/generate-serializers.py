@@ -28,6 +28,8 @@ import os
 import re
 import sys
 
+from webkit.opaque_types import is_opaque_type, opaque_transports
+
 # Supported type attributes:
 #
 # AdditionalEncoder - generate serializers for StreamConnectionEncoder in addition to IPC::Encoder.
@@ -255,6 +257,11 @@ class SerializedType(object):
         copied_type.dictionary_members = None
         return copied_type
 
+    def enforce_opaque_transports_usage(self):
+        for member in self.members:
+            if is_opaque_type(member.type):
+                if not opaque_transports.structure_param_tracked(self.namespace_and_name(), member.name, member.type):
+                    raise Exception("Justification needed in OpaqueTransports.tracking.in: [] StructureParam " + self.namespace_and_name() + "." + member.name + " " + member.type)
 
 class SerializedEnum(object):
     def __init__(self, namespace, name, underlying_type, valid_values, condition, attributes):
@@ -465,6 +472,20 @@ class UsingStatement(object):
         self.alias_lines = alias_lines
         self.condition = condition
 
+    def enforce_opaque_transports_usage(self):
+        for alias_line in self.alias_lines:
+            if alias_line.strip().startswith('#'):
+                continue
+
+            cleaned_line = alias_line.strip().rstrip(',;')
+
+            # Support multi-line using statements
+            if not cleaned_line or cleaned_line in ['Variant<', '>']:
+                continue
+
+            if is_opaque_type(cleaned_line):
+                if not opaque_transports.alias_param_tracked(self.name, cleaned_line):
+                    raise Exception(f"Justification needed in OpaqueTransports.tracking.in: [] AliasParam {self.name} {cleaned_line}")
 
 class ObjCWrappedType(object):
     def __init__(self, ns_type, wrapper, condition):
@@ -832,6 +853,8 @@ def encode_type(type):
             result.append(f'    if (instance.{bits_variable_name} & {member.optional_tuple_bit()})')
             result.append(f'        encoder << instance.{member.name};')
         else:
+            if not opaque_transports.structure_webcontent_dispatchable(type.namespace_and_name(), member.name, member.type):
+                result.append('    RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(!isInWebProcess());')
             if type.rvalue and '()' not in member.name:
                 if 'EncodeRequestBody' in member.attributes:
                     result.append(f'    RefPtr {member.name}Body = instance.{member.name}.httpBody();')
@@ -2000,10 +2023,12 @@ def main(argv):
         with open(argv[i]) as file:
             new_types, new_enums, new_headers, new_using_statements, new_additional_forward_declarations, new_objc_wrapped_types = parse_serialized_types(file)
             for type in new_types:
+                type.enforce_opaque_transports_usage()
                 serialized_types.append(type)
             for enum in new_enums:
                 serialized_enums.append(enum)
             for using_statement in new_using_statements:
+                using_statement.enforce_opaque_transports_usage()
                 using_statements.append(using_statement)
             for header in new_headers:
                 header_set.add(header)

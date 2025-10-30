@@ -186,6 +186,13 @@ _expected_model_base = {
             'conditions': (None),
         },
         {
+            'name': 'OpaqueTypeSecurityAssertion',
+            'parameters': (
+                ('NotDispatchableFromWebContent', 'param'),
+            ),
+            'conditions': (None),
+        },
+        {
             'name': 'DidCreateWebProcessConnection',
             'parameters': (
                 ('MachSendRight', 'connectionIdentifier'),

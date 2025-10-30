@@ -139,6 +139,10 @@ void TestWithLegacyReceiver::didReceiveMessage(IPC::Connection& connection, IPC:
         IPC::handleMessage<Messages::TestWithLegacyReceiver::SetVideoLayerID>(connection, decoder, this, &TestWithLegacyReceiver::setVideoLayerID);
         return;
     }
+    if (decoder.messageName() == Messages::TestWithLegacyReceiver::OpaqueTypeSecurityAssertion::name()) {
+        IPC::handleMessage<Messages::TestWithLegacyReceiver::OpaqueTypeSecurityAssertion>(connection, decoder, this, &TestWithLegacyReceiver::opaqueTypeSecurityAssertion);
+        return;
+    }
 #if PLATFORM(MAC)
     if (decoder.messageName() == Messages::TestWithLegacyReceiver::DidCreateWebProcessConnection::name()) {
         IPC::handleMessage<Messages::TestWithLegacyReceiver::DidCreateWebProcessConnection>(connection, decoder, this, &TestWithLegacyReceiver::didCreateWebProcessConnection);
@@ -290,6 +294,10 @@ template<> std::optional<JSC::JSValue> jsValueForDecodedMessage<MessageName::Tes
 template<> std::optional<JSC::JSValue> jsValueForDecodedMessage<MessageName::TestWithLegacyReceiver_SetVideoLayerID>(JSC::JSGlobalObject* globalObject, Decoder& decoder)
 {
     return jsValueForDecodedArguments<Messages::TestWithLegacyReceiver::SetVideoLayerID::Arguments>(globalObject, decoder);
+}
+template<> std::optional<JSC::JSValue> jsValueForDecodedMessage<MessageName::TestWithLegacyReceiver_OpaqueTypeSecurityAssertion>(JSC::JSGlobalObject* globalObject, Decoder& decoder)
+{
+    return jsValueForDecodedArguments<Messages::TestWithLegacyReceiver::OpaqueTypeSecurityAssertion::Arguments>(globalObject, decoder);
 }
 #if PLATFORM(MAC)
 template<> std::optional<JSC::JSValue> jsValueForDecodedMessage<MessageName::TestWithLegacyReceiver_DidCreateWebProcessConnection>(JSC::JSGlobalObject* globalObject, Decoder& decoder)
