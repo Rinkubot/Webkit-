@@ -86,83 +86,7 @@ struct FontSizeAdjust;
 #if USE(SKIA)
 class SkiaHarfBuzzFont;
 #endif
-
-struct FontPlatformDataAttributes {
-    FontPlatformDataAttributes(float size, FontOrientation orientation, FontWidthVariant widthVariant, TextRenderingMode textRenderingMode, bool syntheticBold, bool syntheticOblique)
-        : m_size(size)
-        , m_orientation(orientation)
-        , m_widthVariant(widthVariant)
-        , m_textRenderingMode(textRenderingMode)
-        , m_syntheticBold(syntheticBold)
-        , m_syntheticOblique(syntheticOblique)
-        { }
-
 #if USE(CORE_TEXT)
-    FontPlatformDataAttributes(float size, FontOrientation orientation, FontWidthVariant widthVariant, TextRenderingMode textRenderingMode, bool syntheticBold, bool syntheticOblique, RetainPtr<CFDictionaryRef> attributes, CTFontDescriptorOptions options, RetainPtr<CFStringRef> url, RetainPtr<CFStringRef> psName)
-        : m_size(size)
-        , m_orientation(orientation)
-        , m_widthVariant(widthVariant)
-        , m_textRenderingMode(textRenderingMode)
-        , m_syntheticBold(syntheticBold)
-        , m_syntheticOblique(syntheticOblique)
-        , m_attributes(attributes)
-        , m_options(options)
-        , m_url(url)
-        , m_psName(psName)
-        { }
-#endif
-
-#if PLATFORM(WIN) && USE(CAIRO)
-    FontPlatformDataAttributes(float size, FontOrientation orientation, FontWidthVariant widthVariant, TextRenderingMode textRenderingMode, bool syntheticBold, bool syntheticOblique, LOGFONT font)
-        : m_size(size)
-        , m_orientation(orientation)
-        , m_widthVariant(widthVariant)
-        , m_textRenderingMode(textRenderingMode)
-        , m_syntheticBold(syntheticBold)
-        , m_syntheticOblique(syntheticOblique)
-        , m_font(font)
-        { }
-#endif
-
-#if USE(SKIA)
-    FontPlatformDataAttributes(float size, FontOrientation orientation, FontWidthVariant widthVariant, TextRenderingMode textRenderingMode, bool syntheticBold, bool syntheticOblique, SkString familyName, SkFontStyle style, Vector<hb_feature_t>&& features)
-        : m_size(size)
-        , m_orientation(orientation)
-        , m_widthVariant(widthVariant)
-        , m_textRenderingMode(textRenderingMode)
-        , m_syntheticBold(syntheticBold)
-        , m_syntheticOblique(syntheticOblique)
-        , m_familyName(familyName)
-        , m_style(style)
-        , m_features(WTFMove(features))
-        { }
-#endif
-
-    float m_size { 0 };
-
-    FontOrientation m_orientation { FontOrientation::Horizontal };
-    FontWidthVariant m_widthVariant { FontWidthVariant::RegularWidth };
-    TextRenderingMode m_textRenderingMode { TextRenderingMode::AutoTextRendering };
-
-    bool m_syntheticBold { false };
-    bool m_syntheticOblique { false };
-
-#if PLATFORM(WIN) && USE(CAIRO)
-    LOGFONT m_font;
-#elif USE(CORE_TEXT)
-    RetainPtr<CFDictionaryRef> m_attributes;
-    CTFontDescriptorOptions m_options { (CTFontDescriptorOptions)0 }; // FIXME: <rdar://121670125>
-    RetainPtr<CFStringRef> m_url;
-    RetainPtr<CFStringRef> m_psName;
-#elif USE(SKIA)
-    SkString m_familyName;
-    SkFontStyle m_style;
-    Vector<hb_feature_t> m_features;
-#endif
-};
-
-#if USE(CORE_TEXT)
-
 // FIXME: Some of these structures have std::optional<RetainPtr<>> which seems weird,
 // but generated encode/decode of RetainPtrs doesn't currently handle null values very well.
 // Once it does, remove the std::optional redirect.
@@ -219,7 +143,87 @@ struct FontPlatformSerializedAttributes {
     static CFStringRef additionalFontPlatformSerializedAttributesNumberDictionaryKey();
 #endif
 };
+#endif
 
+struct FontPlatformDataAttributes {
+    FontPlatformDataAttributes(float size, FontOrientation orientation, FontWidthVariant widthVariant, TextRenderingMode textRenderingMode, bool syntheticBold, bool syntheticOblique)
+        : m_size(size)
+        , m_orientation(orientation)
+        , m_widthVariant(widthVariant)
+        , m_textRenderingMode(textRenderingMode)
+        , m_syntheticBold(syntheticBold)
+        , m_syntheticOblique(syntheticOblique)
+        { }
+
+#if USE(CORE_TEXT)
+    FontPlatformDataAttributes(float size, FontOrientation orientation, FontWidthVariant widthVariant, TextRenderingMode textRenderingMode, bool syntheticBold, bool syntheticOblique, RetainPtr<CFDictionaryRef> attributes, CTFontDescriptorOptions options, RetainPtr<CFStringRef> url, RetainPtr<CFStringRef> psName)
+        : m_size(size)
+        , m_orientation(orientation)
+        , m_widthVariant(widthVariant)
+        , m_textRenderingMode(textRenderingMode)
+        , m_syntheticBold(syntheticBold)
+        , m_syntheticOblique(syntheticOblique)
+        , m_attributes(attributes)
+        , m_options(options)
+        , m_url(url)
+        , m_psName(psName)
+        { }
+
+    WEBCORE_EXPORT FontPlatformDataAttributes(float size, FontOrientation, FontWidthVariant, TextRenderingMode, bool syntheticBold, bool syntheticOblique, std::optional<FontPlatformSerializedAttributes>, CTFontDescriptorOptions, RetainPtr<CFStringRef> url, RetainPtr<CFStringRef> psName);
+
+    WEBCORE_EXPORT std::optional<FontPlatformSerializedAttributes> serializableAttributes() const;
+#endif
+
+#if PLATFORM(WIN) && USE(CAIRO)
+    FontPlatformDataAttributes(float size, FontOrientation orientation, FontWidthVariant widthVariant, TextRenderingMode textRenderingMode, bool syntheticBold, bool syntheticOblique, LOGFONT font)
+        : m_size(size)
+        , m_orientation(orientation)
+        , m_widthVariant(widthVariant)
+        , m_textRenderingMode(textRenderingMode)
+        , m_syntheticBold(syntheticBold)
+        , m_syntheticOblique(syntheticOblique)
+        , m_font(font)
+        { }
+#endif
+
+#if USE(SKIA)
+    FontPlatformDataAttributes(float size, FontOrientation orientation, FontWidthVariant widthVariant, TextRenderingMode textRenderingMode, bool syntheticBold, bool syntheticOblique, SkString familyName, SkFontStyle style, Vector<hb_feature_t>&& features)
+        : m_size(size)
+        , m_orientation(orientation)
+        , m_widthVariant(widthVariant)
+        , m_textRenderingMode(textRenderingMode)
+        , m_syntheticBold(syntheticBold)
+        , m_syntheticOblique(syntheticOblique)
+        , m_familyName(familyName)
+        , m_style(style)
+        , m_features(WTFMove(features))
+        { }
+#endif
+
+    float m_size { 0 };
+
+    FontOrientation m_orientation { FontOrientation::Horizontal };
+    FontWidthVariant m_widthVariant { FontWidthVariant::RegularWidth };
+    TextRenderingMode m_textRenderingMode { TextRenderingMode::AutoTextRendering };
+
+    bool m_syntheticBold { false };
+    bool m_syntheticOblique { false };
+
+#if PLATFORM(WIN) && USE(CAIRO)
+    LOGFONT m_font;
+#elif USE(CORE_TEXT)
+    RetainPtr<CFDictionaryRef> m_attributes;
+    CTFontDescriptorOptions m_options { (CTFontDescriptorOptions)0 }; // FIXME: <rdar://121670125>
+    RetainPtr<CFStringRef> m_url;
+    RetainPtr<CFStringRef> m_psName;
+#elif USE(SKIA)
+    SkString m_familyName;
+    SkFontStyle m_style;
+    Vector<hb_feature_t> m_features;
+#endif
+};
+
+#if USE(CORE_TEXT)
 struct FontPlatformSerializedCreationData {
     Vector<uint8_t> fontFaceData;
     std::optional<FontPlatformSerializedAttributes> attributes;
