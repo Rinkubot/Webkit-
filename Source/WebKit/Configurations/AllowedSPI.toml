@@ -227,3 +227,11 @@ selectors = [
     { name = "_verticalScrollIndicatorColor", class = "UIScrollView" },
 ]
 requires = ["HAVE_UIKIT_SCROLLBAR_COLOR_SPI"]
+
+[[temporary-usage]]
+request = "rdar://163665274"
+cleanup = "rdar://163665434"
+selectors = [
+    { name = "_setBackground:", class = "?" },
+]
+requires = ["HAVE_LIQUID_GLASS"]
