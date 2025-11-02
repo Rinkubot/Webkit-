@@ -234,6 +234,7 @@ private:
     void setBufferedDirty(bool);
     void trySignalAllSamplesInTrackEnqueued(TrackBuffer&, TrackID);
     MediaTime findPreviousSyncSamplePresentationTime(const MediaTime&);
+    bool evictCodedFramesInternal(uint64_t newDataSize, const MediaTime& currentTime);
     void removeCodedFramesInternal(const MediaTime& start, const MediaTime& end, const MediaTime& currentMediaTime);
     bool evictFrames(uint64_t newDataSize, const MediaTime& currentTime);
     bool hasTooManySamples() const;
@@ -244,6 +245,8 @@ private:
     using OperationPromise = NativePromise<void, PlatformMediaError, WTF::PromiseOption::Default | WTF::PromiseOption::NonExclusive>;
     Ref<OperationPromise> protectedCurrentSourceBufferOperation() const;
     Ref<MediaPromise> protectedCurrentAppendProcessing() const;
+
+    void ensureWeakOnDispatcher(Function<void(SourceBufferPrivate&)>&&);
 
     bool m_hasAudio { false };
     bool m_hasVideo { false };
