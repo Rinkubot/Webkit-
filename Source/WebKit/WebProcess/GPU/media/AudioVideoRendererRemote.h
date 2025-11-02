@@ -214,11 +214,17 @@ private:
 
     void ensureOnDispatcher(Function<void()>&&);
     void ensureOnDispatcherSync(Function<void()>&&);
-    void ensureOnDispatcherWithConnection(Function<void(Connection&)>&&);
+    void ensureOnDispatcherWithConnection(Function<void(IPC::Connection&)>&&);
     static WorkQueue& queueSingleton();
     bool isGPURunning() const { return !m_shutdown; }
 
     void updateCacheState(const RemoteAudioVideoRendererState&);
+    static constexpr size_t kMaxPendingSample = 10;
+    struct ReadyForMoreData {
+        bool isReadyForMoreData() const { return pendingSamples < kMaxPendingSample; }
+        size_t pendingSamples { 0 };
+    };
+    ReadyForMoreData& readyForMoreData(TrackIdentifier);
 
     const ThreadSafeWeakPtr<GPUProcessConnection> m_gpuProcessConnection;
     const Ref<MessageReceiver> m_receiver;
@@ -237,18 +243,13 @@ private:
     Function<void(const MediaTime&, WebCore::FloatSize)> m_sizeChangedCallback WTF_GUARDED_BY_CAPABILITY(queueSingleton());
     Function<void(const MediaTime&)> m_currentTimeDidChangeCallback WTF_GUARDED_BY_CAPABILITY(queueSingleton());
     Function<void(double)> m_effectiveRateChangedCallback WTF_GUARDED_BY_CAPABILITY(queueSingleton());
-    Function<void(const MediaTime&)> m_timeReachedAndStallCallback WTF_GUARDED_BY_LOCK(m_lock);
+    Function<void(const MediaTime&)> m_timeReachedAndStallCallback WTF_GUARDED_BY_CAPABILITY(queueSingleton());
     Function<void(const MediaTime&)> m_performTaskAtTimeCallback WTF_GUARDED_BY_CAPABILITY(queueSingleton());
     MediaTime m_performTaskAtTime WTF_GUARDED_BY_CAPABILITY(queueSingleton());
     Function<void(const MediaTime&, WebCore::FloatSize)> m_videoLayerSizeChangedCallback WTF_GUARDED_BY_CAPABILITY(queueSingleton());
 
-    static constexpr size_t kMaxPendingSample = 10;
-    struct RequestMediaDataWhenReadyData {
-        bool readyForMoreData() const { return pendingSamples < kMaxPendingSample; }
-        size_t pendingSamples { kMaxPendingSample };
-        Function<void(TrackIdentifier)> callback;
-    };
-    HashMap<TrackIdentifier, RequestMediaDataWhenReadyData> m_requestMediaDataWhenReadyData WTF_GUARDED_BY_CAPABILITY(queueSingleton());
+    HashMap<TrackIdentifier, ReadyForMoreData> m_readyForMoreData WTF_GUARDED_BY_LOCK(m_lock);
+    HashMap<TrackIdentifier, Function<void(TrackIdentifier)>> m_requestMediaDataWhenReadyDataCallbacks WTF_GUARDED_BY_CAPABILITY(queueSingleton());
     HashMap<TrackIdentifier, Function<void(TrackIdentifier, const MediaTime&)>> m_trackNeedsReenqueuingCallbacks WTF_GUARDED_BY_CAPABILITY(queueSingleton());
 
     Vector<LayerHostingContextCallback> m_layerHostingContextRequests;
