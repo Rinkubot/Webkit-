@@ -262,17 +262,23 @@ void SourceBufferPrivate::seekToTime(const MediaTime& time)
 
 void SourceBufferPrivate::clearTrackBuffers(bool shouldReportToClient)
 {
-    iterateTrackBuffers([&](auto& trackBuffer) {
-        trackBuffer.clearSamples();
+    // Called from SourceBuffer thread.
+    ensureOnDispatcher([weakThis = ThreadSafeWeakPtr { *this }, shouldReportToClient] {
+        RefPtr protectedThis = weakThis.get();
+        if (!protectedThis)
+            return;
+        protectedThis->iterateTrackBuffers([&](auto& trackBuffer) {
+            trackBuffer.clearSamples();
+        });
+        if (!shouldReportToClient)
+            return;
+        
+        protectedThis->computeEvictionData();
+        
+        protectedThis->updateHighestPresentationTimestamp();
+        
+        protectedThis->updateBuffered();
     });
-    if (!shouldReportToClient)
-        return;
-
-    computeEvictionData();
-
-    updateHighestPresentationTimestamp();
-
-    updateBuffered();
 }
 
 Ref<SourceBufferPrivate::SamplesPromise> SourceBufferPrivate::bufferedSamplesForTrackId(TrackID trackID)
