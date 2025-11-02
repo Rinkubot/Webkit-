@@ -24,7 +24,6 @@
 #if compiler(>=6.2) && ENABLE_CXX_INTEROP
 
 import Testing
-import wtf
 
 private typealias Cxx = SwiftCxxInteropTestbed
 
