@@ -116,7 +116,9 @@ ExceptionOr<void> Attr::setValue(const AtomString& value)
                 verifiedValue = compliantValue.releaseReturnValue();
 
                 if (RefPtr newElement = m_element.get(); newElement != element) {
-                    if (!newElement)
+                    if (newElement)
+                        newElement->setAttribute(qualifiedName(), verifiedValue);
+                    else
                         m_standaloneValue = WTFMove(verifiedValue);
                     return { };
                 }
