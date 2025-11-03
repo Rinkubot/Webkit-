@@ -106,7 +106,7 @@ bool ContentFilter::continueAfterWillSendRequest(ResourceRequest& request, const
 {
     Ref protectedClient { m_client.get() };
 
-    LOG(ContentFiltering, "ContentFilter received request for <%{sensitive}s> with redirect response from <%{sensitive}s>.\n", request.url().string().ascii().data(), redirectResponse.url().string().ascii().data());
+    LOG(ContentFiltering, "ContentFilter received request for <%{sensitive}s> with redirect response from <%{sensitive}s>.\n", request.url().string().utf8().data(), redirectResponse.url().string().utf8().data());
 #if !LOG_DISABLED
     ResourceRequest originalRequest { request };
 #endif
@@ -121,6 +121,76 @@ bool ContentFilter::continueAfterWillSendRequest(ResourceRequest& request, const
         LOG(ContentFiltering, "ContentFilter changed request url to <%{sensitive}s>.\n", originalRequest.url().string().ascii().data());
 #endif
     return !request.isNull();
+}
+
+ContentFilter::ContentFilterCallbackAggregator::~ContentFilterCallbackAggregator()
+{
+    ASSERT(RunLoop::isMain());
+    ASSERT(m_callback);
+
+    if (m_isBlocked) {
+        if (CheckedPtr contentFilter = m_contentFilter)
+            contentFilter->didDecide(State::Blocked);
+        m_callback(ResourceRequest());
+        return;
+    }
+
+    if (CheckedPtr contentFilter = m_contentFilter; m_numberOfFiltersAllowed == contentFilter->m_contentFilters.size())
+        contentFilter->didDecide(State::Allowed);
+
+    m_callback(WTFMove(m_request));
+}
+
+void ContentFilter::ContentFilterCallbackAggregator::didReceivePlatformContentFilterDecision(PlatformContentFilter& platformContentFilter, ResourceRequest&& request, PlatformContentFilter::State state)
+{
+    ASSERT(RunLoop::isMain());
+
+    if (state == PlatformContentFilter::State::Allowed)
+        ++m_numberOfFiltersAllowed;
+
+    bool isBlocked = state == PlatformContentFilter::State::Blocked;
+    if (isBlocked && !m_isBlocked) {
+        m_isBlocked = true;
+        CheckedPtr contentFilter = m_contentFilter;
+        contentFilter->m_blockingContentFilter = platformContentFilter;
+        return;
+    }
+
+    m_request = WTFMove(request);
+}
+
+ContentFilter::ContentFilterCallbackAggregator::ContentFilterCallbackAggregator(ContentFilter& contentFilter, CompletionHandler<void(ResourceRequest&&)>&& callback)
+    : m_contentFilter(contentFilter)
+    , m_callback(WTFMove(callback))
+{
+    ASSERT(RunLoop::isMain());
+}
+
+void ContentFilter::continueAfterWillSendRequest(ResourceRequest&& request, const ResourceResponse& redirectResponse, CompletionHandler<void(ResourceRequest&&)>&& completionHandler)
+{
+    ASSERT(RunLoop::isMain());
+
+    // Return early if no platform content filters are enabled.
+    if (!anyContentFilterIsEnabled()) {
+        continueAfterWillSendRequest(request, redirectResponse);
+        completionHandler(WTFMove(request));
+        return;
+    }
+
+    LOG(ContentFiltering, "ContentFilter received request for <%{sensitive}s> with redirect response from <%{sensitive}s>.\n", request.url().string().utf8().data(), redirectResponse.url().string().utf8().data());
+    ASSERT(m_state == State::Stopped || m_state == State::Filtering);
+
+    Ref contentFilterCallbackAggregator = ContentFilterCallbackAggregator::create(*this, WTFMove(completionHandler));
+
+    for (Ref platformContentFilter : m_contentFilters) {
+        CompletionHandler<void(ResourceRequest, PlatformContentFilter::State)> completion = [contentFilterCallbackAggregator, platformContentFilter] (ResourceRequest&& request, PlatformContentFilter::State state) mutable {
+            ASSERT(RunLoop::isMain());
+            contentFilterCallbackAggregator->didReceivePlatformContentFilterDecision(platformContentFilter, WTFMove(request), state);
+        };
+
+        ASSERT(platformContentFilter->needsMoreData());
+        platformContentFilter->willSendRequest(ResourceRequest { request }, redirectResponse, WTFMove(completion));
+    }
 }
 
 void ContentFilter::startFilteringMainResource(const URL& url)
@@ -390,6 +460,13 @@ bool ContentFilter::isWebContentRestrictionsUnblockURL(const URL& url)
 }
 
 #endif
+
+bool ContentFilter::anyContentFilterIsEnabled() const
+{
+    return std::ranges::any_of(m_contentFilters, [](auto& contentFilter) {
+        return contentFilter->isEnabled();
+    });
+}
 
 } // namespace WebCore
 
