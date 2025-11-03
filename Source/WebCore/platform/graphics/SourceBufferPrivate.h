@@ -218,9 +218,9 @@ protected:
     SourceBufferEvictionData m_evictionData WTF_GUARDED_BY_LOCK(m_lock);
 
     mutable Lock m_lock;
-    // We mirror some members from the base class, as we require them to be atomic.
     MediaTime m_timestampOffset WTF_GUARDED_BY_LOCK(m_lock);
     std::atomic<bool> m_isActive { false };
+    std::atomic<size_t> m_maximumBufferSize { 0 };
 
 private:
     MediaTime minimumBufferedTime() const;
@@ -286,7 +286,6 @@ private:
 
     bool m_isMediaSourceEnded WTF_GUARDED_BY_CAPABILITY(m_dispatcher.get()) { false };
     std::optional<InitializationSegment> m_lastInitializationSegment WTF_GUARDED_BY_CAPABILITY(m_dispatcher.get());
-    std::atomic<size_t> m_maximumBufferSize { 0 };
 };
 
 } // namespace WebCore

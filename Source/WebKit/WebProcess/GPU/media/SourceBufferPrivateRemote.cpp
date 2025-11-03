@@ -339,10 +339,8 @@ void SourceBufferPrivateRemote::setAppendWindowEnd(const MediaTime& appendWindow
 
 Ref<GenericPromise> SourceBufferPrivateRemote::setMaximumBufferSize(size_t size)
 {
-    {
-        Locker locker { m_lock };
-        m_evictionData.maximumBufferSize = size;
-    }
+    if (m_maximumBufferSize.exchange(size) == size)
+        return GenericPromise::createAndResolve();
     GenericPromise::AutoRejectProducer producer;
     Ref promise = producer.promise();
     ensureWeakOnDispatcher([size, producer = WTFMove(producer)](auto& buffer) mutable {
