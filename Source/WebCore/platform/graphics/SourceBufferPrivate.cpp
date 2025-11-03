@@ -110,17 +110,40 @@ MediaTime SourceBufferPrivate::mediaSourceDuration() const
     return m_mediaSourceDuration;
 }
 
+void SourceBufferPrivate::setMode(SourceBufferAppendMode mode)
+{
+    ensureWeakOnDispatcher([mode](auto& buffer) {
+        assertIsCurrent(buffer.m_dispatcher.get());
+        buffer.m_appendMode = mode;
+    });
+}
+
 void SourceBufferPrivate::resetTimestampOffsetInTrackBuffers()
 {
-    iterateTrackBuffers([&](auto& trackBuffer) {
-        trackBuffer.resetTimestampOffset();
+    // Can be called on SourceBuffer's thread.
+    ensureWeakOnDispatcher([](auto& buffer) {
+        buffer.iterateTrackBuffers([&](auto& trackBuffer) {
+            trackBuffer.resetTimestampOffset();
+        });
+    });
+}
+
+void SourceBufferPrivate::startChangingType()
+{
+    // Can be called on SourceBuffer's thread.
+    ensureWeakOnDispatcher([](auto& buffer) {
+        assertIsCurrent(buffer.m_dispatcher.get());
+        buffer.m_pendingInitializationSegmentForChangeType = true;
     });
 }
 
 void SourceBufferPrivate::resetTrackBuffers()
 {
-    iterateTrackBuffers([&](auto& trackBuffer) {
-        trackBuffer.reset();
+    // Can be called on SourceBuffer's thread.
+    ensureWeakOnDispatcher([](auto& buffer) {
+        buffer.iterateTrackBuffers([&](auto& trackBuffer) {
+            trackBuffer.reset();
+        });
     });
 }
 
@@ -159,6 +182,7 @@ std::pair<MediaTime, MediaTime> SourceBufferPrivate::appendWindow() const
 
 void SourceBufferPrivate::updateHighestPresentationTimestamp()
 {
+    assertIsCurrent(m_dispatcher.get());
     MediaTime highestTime;
     iterateTrackBuffers([&](auto& trackBuffer) {
         auto lastSampleIter = trackBuffer.samples().presentationOrder().rbegin();
@@ -194,6 +218,26 @@ Vector<PlatformTimeRanges> SourceBufferPrivate::trackBuffersRanges() const
     return WTF::map(iteratorRange, [](auto& trackBuffer) {
         return trackBuffer.second->buffered();
     });
+}
+
+bool SourceBufferPrivate::hasAudio() const
+{
+    assertIsCurrent(m_dispatcher.get());
+
+    return m_hasAudio;
+}
+
+bool SourceBufferPrivate::hasVideo() const {
+    assertIsCurrent(m_dispatcher.get());
+
+    return m_hasVideo;
+}
+
+bool SourceBufferPrivate::hasReceivedFirstInitializationSegment() const
+{
+    assertIsCurrent(m_dispatcher.get());
+
+    return m_receivedFirstInitializationSegment;
 }
 
 void SourceBufferPrivate::reenqueSamples(TrackID trackID, NeedsFlush needsFlush)
@@ -344,7 +388,7 @@ void SourceBufferPrivate::setMediaSourceEnded(bool isEnded)
 
 void SourceBufferPrivate::trySignalAllSamplesInTrackEnqueued(TrackBuffer& trackBuffer, TrackID trackID)
 {
-    assertIsCurrent(m_dispatcher);
+    assertIsCurrent(m_dispatcher.get());
 
     if (m_isMediaSourceEnded && !trackBuffer.remainingSamples()) {
         DEBUG_LOG(LOGIDENTIFIER, "All samples in track \"", trackID, "\" enqueued.");
@@ -769,14 +813,42 @@ void SourceBufferPrivate::setAllTrackBuffersNeedRandomAccess()
     });
 }
 
+void SourceBufferPrivate::setGroupStartTimestamp(const MediaTime& mediaTime)
+{
+    // Called on SourceBuffer's thread.
+    ensureWeakOnDispatcher([mediaTime](auto& buffer) {
+        assertIsCurrent(buffer.m_dispatcher.get());
+        buffer.m_groupStartTimestamp = mediaTime;
+    });
+}
+
+void SourceBufferPrivate::setGroupStartTimestampToEndTimestamp()
+{
+    // Called on SourceBuffer's thread.
+    ensureWeakOnDispatcher([](auto& buffer) {
+        assertIsCurrent(buffer.m_dispatcher.get());
+        buffer.m_groupStartTimestamp = buffer.m_groupEndTimestamp;
+    });
+}
+
+void SourceBufferPrivate::setShouldGenerateTimestamps(bool flag)
+{
+    // Called on SourceBuffer's thread.
+    ensureWeakOnDispatcher([flag](auto& buffer) {
+        assertIsCurrent(buffer.m_dispatcher.get());
+        buffer.m_shouldGenerateTimestamps = flag;
+    });
+}
+
 Ref<MediaPromise> SourceBufferPrivate::protectedCurrentAppendProcessing() const
 {
+    assertIsCurrent(m_dispatcher.get());
     return m_currentAppendProcessing;
 }
 
 void SourceBufferPrivate::didReceiveInitializationSegment(InitializationSegment&& segment)
 {
-    assertIsCurrent(m_dispatcher);
+    assertIsCurrent(m_dispatcher.get());
 
     processPendingMediaSamples();
 
@@ -785,6 +857,7 @@ void SourceBufferPrivate::didReceiveInitializationSegment(InitializationSegment&
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return MediaPromise::createAndReject(PlatformMediaError::BufferRemoved);
+        assertIsCurrent(protectedThis->m_dispatcher.get());
         RefPtr client = protectedThis->client();
         if (!client)
             return MediaPromise::createAndReject(PlatformMediaError::BufferRemoved);
@@ -803,6 +876,7 @@ void SourceBufferPrivate::didReceiveInitializationSegment(InitializationSegment&
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return MediaPromise::createAndReject(PlatformMediaError::BufferRemoved);
+        assertIsCurrent(protectedThis->m_dispatcher.get());
 
         // We don't check for abort here as we need to complete the already started initialization segment.
         protectedThis->m_receivedFirstInitializationSegment = true;
@@ -816,6 +890,8 @@ void SourceBufferPrivate::didReceiveInitializationSegment(InitializationSegment&
 
 void SourceBufferPrivate::didUpdateFormatDescriptionForTrackId(Ref<TrackInfo>&& formatDescription, uint64_t trackId)
 {
+    assertIsCurrent(m_dispatcher.get());
+
     m_currentAppendProcessing = protectedCurrentAppendProcessing()->whenSettled(m_dispatcher, [weakThis = ThreadSafeWeakPtr { *this }, formatDescription = WTFMove(formatDescription), trackId] (auto result) mutable {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis || !result)
@@ -857,6 +933,7 @@ bool SourceBufferPrivate::validateInitializationSegment(const SourceBufferPrivat
 
 void SourceBufferPrivate::didReceiveSample(Ref<MediaSample>&& sample)
 {
+    assertIsCurrent(m_dispatcher.get());
     DEBUG_LOG(LOGIDENTIFIER, sample.get());
 
     m_pendingSamples.append(WTFMove(sample));
@@ -868,6 +945,7 @@ Ref<MediaPromise> SourceBufferPrivate::append(Ref<SharedBuffer>&& buffer)
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis || !result)
             return MediaPromise::createAndReject(!result ? result.error() : PlatformMediaError::BufferRemoved);
+        assertIsCurrent(protectedThis->m_dispatcher.get());
 
         // We have fully completed the previous append operation, we can start a new promise chain.
         protectedThis->m_currentAppendProcessing = MediaPromise::createAndResolve();
@@ -895,6 +973,7 @@ Ref<MediaPromise> SourceBufferPrivate::append(Ref<SharedBuffer>&& buffer)
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis || !result)
             return OperationPromise::createAndReject(!result ? result.error() : PlatformMediaError::BufferRemoved);
+        assertIsCurrent(protectedThis->m_dispatcher.get());
 
         protectedThis->computeEvictionData();
 
@@ -923,7 +1002,7 @@ Ref<MediaPromise> SourceBufferPrivate::append(Ref<SharedBuffer>&& buffer)
 
 void SourceBufferPrivate::processPendingMediaSamples()
 {
-    assertIsCurrent(m_dispatcher);
+    assertIsCurrent(m_dispatcher.get());
 
     if (m_pendingSamples.isEmpty())
         return;
@@ -1549,6 +1628,8 @@ void SourceBufferPrivate::ensureWeakOnDispatcher(Function<void(SourceBufferPriva
 void SourceBufferPrivate::attach()
 {
     ensureWeakOnDispatcher([](auto& buffer) {
+        assertIsCurrent(buffer.m_dispatcher.get());
+
         if (!buffer.m_lastInitializationSegment)
             return;
         RefPtr client = buffer.client();

@@ -466,7 +466,7 @@ void SourceBufferPrivateAVFObjC::destroyRendererTracks()
 
 void SourceBufferPrivateAVFObjC::clearTracks()
 {
-    assertIsCurrent(m_dispatcher);
+    // Called from destructor only.
     callOnMainThread([player = this->player(), videoTracks = std::exchange(m_videoTracks, { }), audioTracks = std::exchange(m_audioTracks, { }), textTracks = std::exchange(m_textTracks, { })] {
         for (auto& pair : videoTracks) {
             RefPtr track = pair.second;
