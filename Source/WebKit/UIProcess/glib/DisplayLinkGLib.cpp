@@ -25,6 +25,8 @@
 
 #include "config.h"
 #include "DisplayLink.h"
+#include "Logging.h"
+#include <wtf/text/StringToIntegerConversion.h>
 
 namespace WebKit {
 
@@ -32,13 +34,25 @@ using namespace WebCore;
 
 void DisplayLink::platformInitialize()
 {
+    if (const char* envString = getenv("WEBKIT_PROCESS_DISPLAY_LINK_THROTTLE")) {
+        if (auto newValue = parseInteger<unsigned>(StringView::fromLatin1(envString)))
+            m_fpsThrottleRatio = *newValue;
+    }
+
     // FIXME: We can get here with displayID == 0 (webkit.org/b/212120), in which case DisplayVBlankMonitor defaults to the main screen.
     m_vblankMonitor = DisplayVBlankMonitor::create(m_displayID);
     m_vblankMonitor->setHandler([this] {
-        notifyObserversDisplayDidRefresh();
+        m_fpsThrottleCallCounter++;
+        if (m_fpsThrottleCallCounter >= m_fpsThrottleRatio) {
+            notifyObserversDisplayDidRefresh();
+            m_fpsThrottleCallCounter = 0;
+        }
     });
 
-    m_displayNominalFramesPerSecond = m_vblankMonitor->refreshRate();
+    m_displayNominalFramesPerSecond = m_vblankMonitor->refreshRate() / m_fpsThrottleRatio;
+
+    if (m_fpsThrottleRatio != 1)
+        RELEASE_LOG(DisplayLink, "[UI] DisplayLink is throttled down to %u fps (%u/%u)", m_displayNominalFramesPerSecond, m_vblankMonitor->refreshRate(), m_fpsThrottleRatio);
 }
 
 void DisplayLink::platformFinalize()
