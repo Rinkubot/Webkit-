@@ -33,7 +33,9 @@
 #include "NavigationNavigationType.h"
 #include "NavigationTransition.h"
 #include <JavaScriptCore/JSCJSValue.h>
+#include <wtf/MonotonicTime.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
+#include <wtf/Seconds.h>
 #include <wtf/text/StringHash.h>
 
 namespace WebCore {
@@ -195,6 +197,28 @@ public:
     static Vector<Ref<HistoryItem>> filterHistoryItemsForNavigationAPI(Vector<Ref<HistoryItem>>&&, HistoryItem&);
 
 private:
+    // Rate limiter to prevent excessive navigation requests.
+    class NavigationRateLimiter {
+    public:
+        explicit NavigationRateLimiter(Navigation& navigation)
+            : m_navigation(navigation)
+        {
+        }
+
+        bool navigationAllowed();
+    private:
+        // Sliding window rate limiter: allows 40 navigations per 2 second window (~20/sec sustained).
+        // Chromium uses 200 navigations per 10 seconds. Both prevent IPC flooding and stack overflow
+        // from recursive navigation patterns.
+        static constexpr unsigned maxNavigationsPerWindow = 40;
+        static constexpr Seconds windowDuration = 2_s;
+
+        Navigation& m_navigation;
+        MonotonicTime m_windowStartTime { MonotonicTime::now() };
+        unsigned m_navigationCount { 0 };
+        bool m_limitMessageSent { false };
+    };
+
     explicit Navigation(LocalDOMWindow&);
 
     // EventTarget.
@@ -237,6 +261,7 @@ private:
     RefPtr<NavigationAPIMethodTracker> m_upcomingNonTraverseMethodTracker;
     HashMap<String, Ref<NavigationAPIMethodTracker>> m_upcomingTraverseMethodTrackers;
     WeakHashSet<AbortHandler> m_abortHandlers;
+    NavigationRateLimiter m_rateLimiter { *this };
 };
 
 } // namespace WebCore

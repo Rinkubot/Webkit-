@@ -8157,3 +8157,6 @@ imported/w3c/web-platform-tests/css/CSS2/visudet/replaced-elements-min-height-20
 imported/w3c/web-platform-tests/css/CSS2/visudet/replaced-elements-min-height-40.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/CSS2/visudet/replaced-elements-min-width-40.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/CSS2/visudet/replaced-elements-min-width-80.html [ ImageOnlyFailure ]
+
+# Navigation API rate limiting window reset test takes >10 seconds
+navigation-api/navigation-api-rate-limit-window-reset.html [ Slow ]
