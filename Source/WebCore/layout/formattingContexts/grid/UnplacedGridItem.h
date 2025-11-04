@@ -58,6 +58,7 @@ public:
     bool hasAutoColumnPosition() const;
     size_t columnSpanSize() const;
     std::pair<int, int> definiteRowStartEnd() const;
+    std::pair<int, int> definiteColumnStartEnd() const;
 
 private:
     CheckedRef<const ElementBox> m_layoutBox;

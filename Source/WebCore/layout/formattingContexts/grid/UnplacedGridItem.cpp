@@ -50,44 +50,64 @@ int UnplacedGridItem::explicitColumnStart() const
 {
     ASSERT(m_columnPosition.first.isExplicit());
     auto explicitColumnStart = m_columnPosition.first.explicitPosition();
+    // https://www.w3.org/TR/css-grid-1/#line-placement
+    // An <integer> value of zero makes the declaration invalid.
+    ASSERT(explicitColumnStart);
+
+    // Convert from 1-indexed CSS grid lines to 0-indexed matrix positions.
+    // Negative values are preserved for implicit grid calculation.
     if (explicitColumnStart > 0)
         return explicitColumnStart - 1;
-
-    ASSERT_NOT_IMPLEMENTED_YET();
-    return { };
+    // Directly return negative values.
+    return explicitColumnStart;
 }
 
 int UnplacedGridItem::explicitColumnEnd() const
 {
     ASSERT(m_columnPosition.second.isExplicit());
     auto explicitColumnEnd = m_columnPosition.second.explicitPosition();
+    // https://www.w3.org/TR/css-grid-1/#line-placement
+    // An <integer> value of zero makes the declaration invalid.
+    ASSERT(explicitColumnEnd);
+
+    // Convert from 1-indexed CSS grid lines to 0-indexed matrix positions.
+    // Negative values are preserved for implicit grid calculation.
     if (explicitColumnEnd > 0)
         return explicitColumnEnd - 1;
-
-    ASSERT_NOT_IMPLEMENTED_YET();
-    return { };
+    // Directly return negative values.
+    return explicitColumnEnd;
 }
 
 int UnplacedGridItem::explicitRowStart() const
 {
     ASSERT(m_rowPosition.first.isExplicit());
     auto explicitRowStart = m_rowPosition.first.explicitPosition();
+    // https://www.w3.org/TR/css-grid-1/#line-placement
+    // An <integer> value of zero makes the declaration invalid.
+    ASSERT(explicitRowStart);
+
+    // Convert from 1-indexed CSS grid lines to 0-indexed matrix positions.
+    // Negative values are preserved for implicit grid calculation.
     if (explicitRowStart > 0)
         return explicitRowStart - 1;
-
-    ASSERT_NOT_IMPLEMENTED_YET();
-    return { };
+    // Directly return negative values.
+    return explicitRowStart;
 }
 
 int UnplacedGridItem::explicitRowEnd() const
 {
     ASSERT(m_rowPosition.second.isExplicit());
     auto explicitRowEnd = m_rowPosition.second.explicitPosition();
+    // https://www.w3.org/TR/css-grid-1/#line-placement
+    // An <integer> value of zero makes the declaration invalid.
+    ASSERT(explicitRowEnd);
+
+    // Convert from 1-indexed CSS grid lines to 0-indexed matrix positions.
+    // Negative values are preserved for implicit grid calculation.
     if (explicitRowEnd > 0)
         return explicitRowEnd - 1;
-
-    ASSERT_NOT_IMPLEMENTED_YET();
-    return { };
+    // Directly return negative values.
+    return explicitRowEnd;
 }
 
 bool UnplacedGridItem::hasDefiniteRowPosition() const
@@ -148,6 +168,32 @@ std::pair<int, int> UnplacedGridItem::definiteRowStartEnd() const
     if (startPosition.isAuto() && endPosition.isExplicit()) {
         auto explicitEnd = explicitRowEnd();
         ASSERT(explicitEnd >= 1);
+        return { explicitEnd - 1, explicitEnd };
+    }
+
+    ASSERT_NOT_REACHED();
+    return { 0, 0 };
+}
+
+std::pair<int, int> UnplacedGridItem::definiteColumnStartEnd() const
+{
+    auto startPosition = m_columnPosition.first;
+    auto endPosition = m_columnPosition.second;
+
+    if (startPosition.isExplicit() && endPosition.isExplicit())
+        return { explicitColumnStart(), explicitColumnEnd() };
+
+    if (startPosition.isExplicit() && endPosition.isSpan())
+        return { explicitColumnStart(), explicitColumnStart() + endPosition.spanPosition() };
+
+    if (startPosition.isSpan() && endPosition.isExplicit())
+        return { explicitColumnEnd() - startPosition.spanPosition(), explicitColumnEnd() };
+
+    if (startPosition.isExplicit() && endPosition.isAuto())
+        return { explicitColumnStart(), explicitColumnStart() + 1 };
+
+    if (startPosition.isAuto() && endPosition.isExplicit()) {
+        auto explicitEnd = explicitColumnEnd();
         return { explicitEnd - 1, explicitEnd };
     }
 

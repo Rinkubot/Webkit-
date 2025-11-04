@@ -39,10 +39,19 @@ struct GridAutoFlowOptions;
 // https://drafts.csswg.org/css-grid-1/#implicit-grids
 class ImplicitGrid {
 public:
-    ImplicitGrid(size_t explicitColumnsCount, size_t explicitRowsCount);
+    ImplicitGrid(int explicitColumnsCount, int explicitRowsCount, const UnplacedGridItems&);
 
     size_t rowsCount() const { return m_gridMatrix.size(); }
     size_t columnsCount() const { return rowsCount() ? m_gridMatrix[0].size() : 0; }
+
+    // The offset from the start of the grid matrix to the first explicit grid line.
+    // This is needed when items reference negative grid lines, requiring implicit tracks
+    // before line 1 of the explicit grid.
+    int explicitGridRowStart() const { return m_explicitGridRowStart; }
+    int explicitGridColumnStart() const { return m_explicitGridColumnStart; }
+
+    int translateRowToMatrixIndex(int explicitRowPosition) const { return explicitRowPosition + m_explicitGridRowStart; }
+    int translateColumnToMatrixIndex(int explicitColumnPosition) const { return explicitColumnPosition + m_explicitGridColumnStart; }
 
     void insertUnplacedGridItem(const UnplacedGridItem&);
     void insertDefiniteRowItem(const UnplacedGridItem&, GridAutoFlowOptions, HashMap<unsigned, unsigned, DefaultHash<unsigned>, WTF::UnsignedWithZeroKeyHashTraits<unsigned>>*);
@@ -55,6 +64,8 @@ private:
     void insertItemInArea(const UnplacedGridItem&, size_t columnStart, size_t columnEnd, int rowStart, int rowEnd);
 
     GridMatrix m_gridMatrix;
+    int m_explicitGridRowStart { 0 };
+    int m_explicitGridColumnStart { 0 };
 };
 
 } // namespace Layout
