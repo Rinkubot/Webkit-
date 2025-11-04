@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<head>
+<script src="/js-test-resources/js-test.js"></script>
+<script>
+if (window.testRunner)
+    testRunner.waitUntilDone();
+
+function loadedAboutBlank() {
+    let grandchild = document.getElementById("grandchild");
+    shouldNotThrow(`
+        grandchild.contentWindow.document.body.appendChild(grandchild.contentWindow.document.createTextNode('Hello from your parent'))
+    `);
+    if (window.testRunner)
+        testRunner.notifyDone();
+}
+
+function loadedExampleOrg()
+{
+    // Once this frame's child loads to example.org (which is a cross site 
+    // origin since this frame's origin is inherited by the main page),
+    // then we can attempt to navigate this frame's child to about:blank
+    // which should make it change origin from https://example.org to
+    // whatever this current frame's origin is. Then, once we share 
+    // origins, we should be able to modify the frame's DOM.
+    let grandchild = document.getElementById("grandchild");
+    grandchild.onload = loadedAboutBlank;
+    grandchild.src = "about:blank";
+}
+</script>
+</head>
+<iframe id="grandchild" width="1000px" height="1000px" onload="loadedExampleOrg()" src="https://example.org" style="border:5px solid blue;"></iframe>
+</html>

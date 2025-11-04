@@ -5376,6 +5376,13 @@ void WebPageProxy::continueNavigationInNewProcess(API::Navigation& navigation, W
         loadParameters.isPerformingHTTPFallback = isPerformingHTTPFallback == IsPerformingHTTPFallback::Yes;
         loadParameters.isHandledByAboutSchemeHandler = m_aboutSchemeHandler->canHandleURL(loadParameters.request.url());
 
+        if (navigation.currentRequest().url().isAboutBlank()) {
+            loadParameters.originatingFrame = navigation.originatingFrameInfo();
+            frame.createLocalFrameImmediately(newProcess, navigation, m_browsingContextGroup);
+            newProcess->send(Messages::WebPage::LoadRequest(WTFMove(loadParameters)), webPageIDInProcess(newProcess));
+            return;
+        }
+
         if (navigation.isInitialFrameSrcLoad())
             frame.setIsPendingInitialHistoryItem(true);
 

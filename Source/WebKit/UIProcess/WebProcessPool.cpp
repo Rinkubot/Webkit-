@@ -2270,6 +2270,12 @@ std::tuple<Ref<WebProcessProxy>, RefPtr<SuspendedPageProxy>, ASCIILiteral> WebPr
         return { WTFMove(sourceProcess), nullptr, "Process has not yet committed any provisional loads"_s };
     }
 
+    if (siteIsolationEnabled && navigation.currentRequest().url().isAboutBlank()) {
+        RefPtr navigationOriginatorFrame = WebFrameProxy::webFrame(navigation.originatingFrameInfo()->frameID);
+        return { navigationOriginatorFrame->process(), nullptr, "Frame is navigating to about:blank from a cross site origin. Switching to process that originated navigation."_s };
+    }
+
+
     // FIXME: We should support process swap when a window has been opened via window.open() without 'noopener'.
     // The issue is that the opener has a handle to the WindowProxy.
     //
@@ -2366,6 +2372,7 @@ std::tuple<Ref<WebProcessProxy>, RefPtr<SuspendedPageProxy>, ASCIILiteral> WebPr
         if (treatAsSameSiteForAboutNavigation)
             return { WTFMove(sourceProcess), nullptr, "Navigation is treated as same-site"_s };
     }
+
 
     auto reason = "Navigation is cross-site"_s;
     

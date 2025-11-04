@@ -495,6 +495,26 @@ void WebFrameProxy::didCreateSubframe(WebCore::FrameIdentifier frameID, String&&
     m_childFrames.add(WTFMove(child));
 }
 
+void WebFrameProxy::createLocalFrameImmediately(Ref<WebProcessProxy> process, API::Navigation& navigation, BrowsingContextGroup& group)
+{
+    Site originatorSite(navigation.originatingFrameInfo()->securityOrigin);
+    RefPtr page = m_page.get();
+    Site mainFrameSite(page->mainFrame()->url());
+    auto mainFrameDomain = mainFrameSite.domain();
+
+    setProcess(group.ensureProcessForSite(originatorSite, mainFrameSite, process, page->protectedPreferences(), InjectBrowsingContextIntoProcess::No));
+
+    process->send(Messages::WebFrame::CreateProvisionalFrameAndCommit(ProvisionalFrameCreationParameters {
+        frameID(),
+        std::nullopt,
+        layerHostingContextIdentifier(),
+        effectiveSandboxFlags(),
+        effectiveReferrerPolicy(),
+        scrollingMode(),
+        remoteFrameSize(),
+        }), frameID());
+}
+
 void WebFrameProxy::prepareForProvisionalLoadInProcess(WebProcessProxy& process, API::Navigation& navigation, BrowsingContextGroup& group, CompletionHandler<void(WebCore::PageIdentifier)>&& completionHandler)
 {
     if (isMainFrame())
