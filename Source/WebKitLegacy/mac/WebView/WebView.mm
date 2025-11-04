@@ -1983,9 +1983,17 @@ static void WebKitInitializeGamepadProviderIfNecessary()
 
 - (BOOL)_tryToPerformDataInteraction:(id <UIDropSession>)session client:(CGPoint)clientPosition global:(CGPoint)globalPosition operation:(uint64_t)operation
 {
+    RefPtr localMainFrame = [self _mainCoreFrame];
+    if (!localMainFrame)
+        return NO;
+
     WebThreadLock();
     auto dragData = [self dragDataForSession:session client:clientPosition global:globalPosition operation:operation];
-    return _private->page->dragController().performDragOperation(WTFMove(dragData));
+    bool preventedDefault = false;
+    _private->page->dragController().performDragOperation(WTFMove(dragData), *localMainFrame, [&preventedDefault] (bool dragPreventedDefault) mutable {
+        preventedDefault = dragPreventedDefault;
+    });
+    return preventedDefault;
 }
 
 - (void)_endedDataInteraction:(CGPoint)clientPosition global:(CGPoint)globalPosition
@@ -6358,7 +6366,8 @@ static bool needsWebViewInitThreadWorkaround()
                     fileNames->append(path.get());
                     if (fileNames->size() == fileCount) {
                         dragData->setFileNames(*fileNames);
-                        core(self)->dragController().performDragOperation(WebCore::DragData { *dragData });
+                        RefPtr localMainFrame = dynamicDowncast<WebCore::LocalFrame>(_private->page->mainFrame());
+                        core(self)->dragController().performDragOperation(WebCore::DragData { *dragData }, *localMainFrame, [] (bool) mutable { });
                         delete dragData;
                         delete fileNames;
                     }
@@ -6368,10 +6377,11 @@ static bool needsWebViewInitThreadWorkaround()
 
         return true;
     }
-    bool returnValue = core(self)->dragController().performDragOperation(WebCore::DragData { *dragData });
+    RefPtr localMainFrame = dynamicDowncast<WebCore::LocalFrame>(_private->page->mainFrame());
+    core(self)->dragController().performDragOperation(WebCore::DragData { *dragData }, *localMainFrame, [](bool) mutable { });
     delete dragData;
 
-    return returnValue;
+    return true;
 }
 
 - (NSView *)_hitTest:(NSPoint *)point dragTypes:(NSSet *)types
