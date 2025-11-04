@@ -27,15 +27,12 @@
 #import "BrowsingWarning.h"
 
 #import "SafeBrowsingSPI.h"
+#import "SafeBrowsingSoftLink.h"
 #import <WebCore/LocalizedStrings.h>
 #import <pal/spi/cocoa/NSAttributedStringSPI.h>
 #import <wtf/Language.h>
 #import <wtf/StdLibExtras.h>
 #import <wtf/text/MakeString.h>
-
-NSString * const SSBProviderGoogle = @"SSBProviderGoogle";
-NSString * const SSBProviderTencent = @"SSBProviderTencent";
-NSString * const SSBProviderApple = @"SSBProviderApple";
 
 namespace WebKit {
 
