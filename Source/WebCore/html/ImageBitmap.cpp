@@ -981,6 +981,14 @@ RefPtr<ImageBuffer> ImageBitmap::takeImageBuffer()
     return std::exchange(m_bitmap, nullptr);
 }
 
+RefPtr<NativeImage> ImageBitmap::copyNativeImage()
+{
+    if (!m_bitmap)
+        return nullptr;
+    return m_bitmap->copyNativeImage();
+}
+
+
 unsigned ImageBitmap::width() const
 {
     return m_bitmap ? m_bitmap->truncatedLogicalSize().width() : 0;
