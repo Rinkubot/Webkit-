@@ -91,7 +91,7 @@ public:
     ProcessAssertionType type() const { return m_assertionType; }
     ProcessID pid() const { return m_pid; }
 
-    bool isValid() const;
+    bool isValid() const { return true; }
 
 protected:
 #if !USE(EXTENSIONKIT)

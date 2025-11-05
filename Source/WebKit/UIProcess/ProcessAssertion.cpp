@@ -148,10 +148,6 @@ double ProcessAssertion::remainingRunTimeInSeconds(ProcessID)
     return 0;
 }
 
-bool ProcessAssertion::isValid() const
-{
-    return true;
-}
 
 void ProcessAssertion::acquireAsync(CompletionHandler<void()>&& completionHandler)
 {
@@ -173,4 +169,3 @@ ProcessAndUIAssertion::~ProcessAndUIAssertion() = default;
 #endif
 
 } // namespace WebKit
-
