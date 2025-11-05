@@ -545,6 +545,21 @@ public:
         }
     }
 
+    void or64(RegisterID op1Hi, RegisterID op1Lo, RegisterID op2Hi, RegisterID op2Lo, RegisterID destHi, RegisterID destLo)
+    {
+        ASSERT(!BadReg(op1Hi));
+        ASSERT(!BadReg(op1Lo));
+        ASSERT(!BadReg(op2Hi));
+        ASSERT(!BadReg(op2Lo));
+        ASSERT(!BadReg(destHi));
+        ASSERT(!BadReg(destLo));
+
+        RegisterID scratch = getCachedDataTempRegisterIDAndInvalidate();
+        m_assembler.orr(scratch, op1Lo, op2Lo);
+        m_assembler.orr(destHi, op1Hi, op2Hi);
+        move(scratch, destLo);
+    }
+
     void rotateRight32(RegisterID op1, RegisterID op2, RegisterID dest)
     {
         m_assembler.ror(dest, op1, op2);
