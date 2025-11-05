@@ -74,6 +74,9 @@ public:
 #if USE(GBM)
         GBM,
 #endif
+#if OS(ANDROID)
+        Android,
+#endif
 #if PLATFORM(GTK)
         Default,
 #endif
