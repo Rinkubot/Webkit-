@@ -65,6 +65,10 @@
 #include <WebCore/PlatformDisplaySurfaceless.h>
 #endif
 
+#if OS(ANDROID)
+#include <WebCore/PlatformDisplayAndroid.h>
+#endif
+
 #if PLATFORM(GTK)
 #include <WebCore/PlatformDisplayDefault.h>
 #endif
@@ -157,6 +161,13 @@ void WebProcess::initializePlatformDisplayIfNeeded() const
                 return;
             }
         }
+    }
+#endif
+
+#if OS(ANDROID)
+    if (auto display = PlatformDisplayAndroid::create()) {
+        PlatformDisplay::setSharedDisplay(WTFMove(display));
+        return;
     }
 #endif
 
