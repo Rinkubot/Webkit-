@@ -7366,6 +7366,7 @@ class WebCore::NetworkLoadMetrics {
     bool reusedConnection();
     bool doesFailTAOCheck();
     bool crossOriginRedirect();
+    bool fromPrefetch;
 
     WebCore::PrivacyStance privacyStance;
 
