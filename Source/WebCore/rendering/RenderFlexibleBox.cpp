@@ -273,17 +273,6 @@ private:
     std::optional<LayoutUnit> m_previousOverridingBorderBoxLogicalHeight;
 };
 
-static void updateFlexItemDirtyBitsBeforeLayout(bool relayoutFlexItem, RenderBox& flexItem)
-{
-    if (flexItem.isOutOfFlowPositioned())
-        return;
-
-    // FIXME: Technically percentage height objects only need a relayout if their percentage isn't going to be turned into
-    // an auto value. Add a method to determine this, so that we can avoid the relayout.
-    if (relayoutFlexItem || flexItem.hasRelativeLogicalHeight())
-        flexItem.setChildNeedsLayout(MarkOnlyThis);
-}
-
 void RenderFlexibleBox::computeChildIntrinsicLogicalWidths(RenderBox& flexBoxChild, LayoutUnit& minPreferredLogicalWidth, LayoutUnit& maxPreferredLogicalWidth) const
 {
     // Children excluded from normal layout are handled here too (e.g. legend when fieldset is set to flex).
@@ -374,16 +363,20 @@ void RenderFlexibleBox::styleDidChange(StyleDifference diff, const RenderStyle* 
     if (!oldStyle || diff != StyleDifference::Layout)
         return;
 
+    auto& newStyle = style();
     auto oldStyleAlignItemsIsStretch = oldStyle->resolvedAlignItems(selfAlignmentNormalBehavior()).position() == ItemPosition::Stretch;
+    auto logicalHeightIsDifferent = oldStyle->logicalHeight() != newStyle.logicalHeight();
     for (auto& flexItem : childrenOfType<RenderBox>(*this)) {
-        // Flex items that were previously stretching need to be relayed out so we
-        // can compute new available cross axis space. This is only necessary for
-        // stretching since other alignment values don't change the size of the
-        // box.
+        if (logicalHeightIsDifferent)
+            removePercentLogicalHeightChildrenFromIntrinsicLogicalHeightCache();
+
         if (oldStyleAlignItemsIsStretch) {
             ItemPosition previousAlignment = flexItem.style().resolvedAlignSelf(oldStyle, selfAlignmentNormalBehavior()).position();
-            if (previousAlignment == ItemPosition::Stretch && previousAlignment != flexItem.style().resolvedAlignSelf(&style(), selfAlignmentNormalBehavior()).position())
+            if (previousAlignment == ItemPosition::Stretch && previousAlignment != flexItem.style().resolvedAlignSelf(&newStyle, selfAlignmentNormalBehavior()).position()) {
                 flexItem.setChildNeedsLayout(MarkOnlyThis);
+                if (auto* renderFlexibleBox = dynamicDowncast<RenderFlexibleBox>(flexItem))
+                    renderFlexibleBox->setNoLongerStretching();
+            }
         }
     }
 }
@@ -428,6 +421,9 @@ void RenderFlexibleBox::layoutBlock(RelayoutChildren relayoutChildren, LayoutUni
     }
 
     LayoutRepainter repainter(*this);
+
+    if (m_flexLayoutDamage.contains(Damage::NoLongerStretching))
+        removePercentLogicalHeightChildrenFromIntrinsicLogicalHeightCache();
 
     resetLogicalHeightBeforeLayoutIfNeeded();
     m_relaidOutFlexItems.clear();
@@ -495,7 +491,7 @@ void RenderFlexibleBox::layoutBlock(RelayoutChildren relayoutChildren, LayoutUni
     resetHasDefiniteHeight();
 
     repainter.repaintAfterLayout();
-    
+
     m_inLayout = oldInLayout;
 }
 
@@ -644,27 +640,17 @@ LayoutUnit RenderFlexibleBox::crossAxisExtentForFlexItem(const RenderBox& flexIt
 
 LayoutUnit RenderFlexibleBox::cachedFlexItemIntrinsicContentLogicalHeight(const RenderBox& flexItem) const
 {
-    if (auto* renderReplaced = dynamicDowncast<RenderReplaced>(flexItem))
-        return renderReplaced->intrinsicLogicalHeight();
-    
-    if (m_intrinsicContentLogicalHeights.contains(flexItem))
-        return m_intrinsicContentLogicalHeights.get(flexItem);
-    
-    return flexItem.contentBoxLogicalHeight();
+    return cachedChildIntrinsicContentLogicalHeight(flexItem);
 }
 
 void RenderFlexibleBox::setCachedFlexItemIntrinsicContentLogicalHeight(const RenderBox& flexItem, LayoutUnit height)
 {
-    if (flexItem.isRenderReplaced())
-        return; // Replaced elements know their intrinsic height already, so save space by not caching.
-    m_intrinsicContentLogicalHeights.set(flexItem, height);
+    setCachedChildIntrinsicContentLogicalHeight(flexItem, height);
 }
 
 void RenderFlexibleBox::clearCachedFlexItemIntrinsicContentLogicalHeight(const RenderBox& flexItem)
 {
-    if (flexItem.isRenderReplaced())
-        return; // Replaced elements know their intrinsic height already, so nothing to do.
-    m_intrinsicContentLogicalHeights.remove(flexItem);
+    clearCachedChildIntrinsicContentLogicalHeight(flexItem);
 }
 
 LayoutUnit RenderFlexibleBox::flexItemIntrinsicLogicalHeight(RenderBox& flexItem) const
@@ -2432,7 +2418,20 @@ void RenderFlexibleBox::layoutAndPlaceFlexItems(LayoutUnit& crossAxisOffset, Fle
             // So, redo it here.
             forceFlexItemRelayout = true;
         }
-        updateFlexItemDirtyBitsBeforeLayout(forceFlexItemRelayout, flexItem);
+
+        if (!flexItem.isOutOfFlowPositioned()) {
+            auto shouldRelayoutRelativeLogicalHeightFlexItem = [&] {
+                if (!flexItem.hasRelativeLogicalHeight())
+                    return false;
+                if (mainAxisIsFlexItemInlineAxis(flexItem))
+                    return hasDefiniteLogicalHeight() || !hasCachedChildIntrinsicContentLogicalHeight(flexItem);
+                return true;
+            };
+
+            if (forceFlexItemRelayout || shouldRelayoutRelativeLogicalHeightFlexItem())
+                flexItem.setChildNeedsLayout(MarkOnlyThis);
+        }
+
         if (!flexItem.needsLayout())
             flexItem.markForPaginationRelayoutIfNeeded();
         if (flexItem.needsLayout())
@@ -2935,6 +2934,17 @@ const RenderBox* RenderFlexibleBox::flexItemForLastBaseline() const
     }
     // Logically first (but visually last) item on logically last (but visually first) line.
     return firstBaselineCandidateOnLine(m_orderIterator, m_numberOfFlexItemsOnFirstLine);
+}
+
+void RenderFlexibleBox::clearNeedsLayout()
+{
+    m_flexLayoutDamage = { };
+    RenderObject::clearNeedsLayout();
+}
+
+void RenderFlexibleBox::setNoLongerStretching()
+{
+    m_flexLayoutDamage.add(Damage::NoLongerStretching);
 }
 
 }

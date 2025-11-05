@@ -69,6 +69,7 @@
 #include "RenderListMarker.h"
 #include "RenderMenuList.h"
 #include "RenderObjectInlines.h"
+#include "RenderReplaced.h"
 #include "RenderTableCell.h"
 #include "RenderTextControl.h"
 #include "RenderTextFragment.h"
@@ -260,8 +261,9 @@ public:
     LayoutUnit m_paginationStrut;
     LayoutUnit m_pageLogicalOffset;
     LayoutUnit m_intrinsicBorderForFieldset;
-    
+
     std::optional<SingleThreadWeakPtr<RenderFragmentedFlow>> m_enclosingFragmentedFlow;
+    HashMap<SingleThreadWeakRef<const RenderBox>, LayoutUnit> m_intrinsicContentLogicalHeights;
 };
 
 using RenderBlockRareDataMap = SingleThreadWeakHashMap<const RenderBlock, std::unique_ptr<RenderBlockRareData>>;
@@ -537,6 +539,50 @@ RenderBlockRareData& RenderBlock::ensureBlockRareData()
     }).iterator->value;
 }
 
+LayoutUnit RenderBlock::cachedChildIntrinsicContentLogicalHeight(const RenderBox& child) const
+{
+    if (auto* renderReplaced = dynamicDowncast<RenderReplaced>(child))
+        return renderReplaced->intrinsicLogicalHeight();
+
+    auto* rareData = blockRareData();
+    if (rareData && rareData->m_intrinsicContentLogicalHeights.contains(child))
+        return rareData->m_intrinsicContentLogicalHeights.get(child);
+
+    return child.contentBoxLogicalHeight();
+}
+
+void RenderBlock::setCachedChildIntrinsicContentLogicalHeight(const RenderBox& child, LayoutUnit height)
+{
+    if (child.isRenderReplaced())
+        return;
+    ensureBlockRareData().m_intrinsicContentLogicalHeights.set(child, height);
+}
+
+void RenderBlock::clearCachedChildIntrinsicContentLogicalHeight(const RenderBox& child)
+{
+    if (child.isRenderReplaced())
+        return;
+    if (auto* rareData = blockRareData())
+        rareData->m_intrinsicContentLogicalHeights.remove(child);
+}
+
+bool RenderBlock::hasCachedChildIntrinsicContentLogicalHeight(const RenderBox& child) const
+{
+    if (child.isRenderReplaced())
+        return false;
+    auto* rareData = blockRareData();
+    return rareData && rareData->m_intrinsicContentLogicalHeights.contains(child);
+}
+
+void RenderBlock::removePercentLogicalHeightChildrenFromIntrinsicLogicalHeightCache()
+{
+    if (auto* rareData = blockRareData()) {
+        rareData->m_intrinsicContentLogicalHeights.removeIf([](auto& keyValue) {
+            return keyValue.key->hasRelativeLogicalHeight();
+        });
+    }
+}
+
 void RenderBlock::preparePaginationBeforeBlockLayout(RelayoutChildren& relayoutChildren)
 {
     // Fragments changing widths can force us to relayout our children.
@@ -661,13 +707,22 @@ void RenderBlock::updateBlockChildDirtyBitsBeforeLayout(RelayoutChildren relayou
     if (child.isOutOfFlowPositioned())
         return;
 
-    // FIXME: Technically percentage height objects only need a relayout if their percentage isn't going to be turned into
-    // an auto value. Add a method to determine this, so that we can avoid the relayout.
     auto childHasRelativeHeight = [&] {
         auto& style = child.style();
         return style.height().isPercentOrCalculated() || style.minHeight().isPercentOrCalculated() || style.maxHeight().isPercentOrCalculated();
     };
-    if (relayoutChildren == RelayoutChildren::Yes || (childHasRelativeHeight() && !isRenderView()))
+
+    auto shouldRelayoutRelativeLogicalHeightChild = [&] {
+        if (!childHasRelativeHeight())
+            return false;
+        if (isRenderView())
+            return false;
+        if (!hasDefiniteLogicalHeight() && hasCachedChildIntrinsicContentLogicalHeight(child))
+            return false;
+        return true;
+    };
+
+    if (relayoutChildren == RelayoutChildren::Yes || shouldRelayoutRelativeLogicalHeightChild())
         child.setChildNeedsLayout(MarkOnlyThis);
 
     // If relayoutChildren is set and the child has percentage padding or an embedded content box, we also need to invalidate the childs pref widths.

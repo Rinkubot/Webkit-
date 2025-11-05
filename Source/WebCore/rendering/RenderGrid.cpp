@@ -40,6 +40,7 @@
 #include "RenderChildIterator.h"
 #include "RenderElementInlines.h"
 #include "RenderElementStyleInlines.h"
+#include "RenderFlexibleBox.h"
 #include "RenderLayer.h"
 #include "RenderLayoutState.h"
 #include "RenderObjectInlines.h"
@@ -166,10 +167,14 @@ void RenderGrid::styleDidChange(StyleDifference diff, const RenderStyle* oldStyl
                 continue;
 
             if (selfAlignmentChangedToStretch(Style::GridTrackSizingDirection::Columns, *oldStyle, newStyle, gridItem)
-                || selfAlignmentChangedFromStretch(Style::GridTrackSizingDirection::Columns, *oldStyle, newStyle, gridItem)
-                || selfAlignmentChangedToStretch(Style::GridTrackSizingDirection::Rows, *oldStyle, newStyle, gridItem)
+                || selfAlignmentChangedToStretch(Style::GridTrackSizingDirection::Rows, *oldStyle, newStyle, gridItem))
+                gridItem.setNeedsLayout();
+
+            if (selfAlignmentChangedFromStretch(Style::GridTrackSizingDirection::Columns, *oldStyle, newStyle, gridItem)
                 || selfAlignmentChangedFromStretch(Style::GridTrackSizingDirection::Rows, *oldStyle, newStyle, gridItem)) {
                 gridItem.setNeedsLayout();
+                if (auto* renderFlexibleBox = dynamicDowncast<RenderFlexibleBox>(gridItem))
+                    renderFlexibleBox->setNoLongerStretching();
             }
         }
     }
