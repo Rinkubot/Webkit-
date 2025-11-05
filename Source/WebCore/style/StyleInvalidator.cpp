@@ -304,7 +304,7 @@ void Invalidator::invalidateStyleWithMatchElement(Element& element, MatchElement
     case MatchElement::AnySibling:
         // :nth-last-child(even of .changed)
         if (CheckedPtr parentNode = element.parentNode()) {
-            for (auto& parentChild : childrenOfType<Element>(*element.parentNode()))
+            for (auto& parentChild : childrenOfType<Element>(*parentNode))
                 invalidateIfNeeded(parentChild, nullptr);
         }
         break;
@@ -327,18 +327,22 @@ void Invalidator::invalidateStyleWithMatchElement(Element& element, MatchElement
     }
     case MatchElement::ParentAnySibling:
         // :nth-last-child(even of .changed) > .subject
-        for (auto& sibling : childrenOfType<Element>(*element.parentNode())) {
-            auto siblingChildren = childrenOfType<Element>(sibling);
-            for (auto& siblingChild : siblingChildren)
-                invalidateIfNeeded(siblingChild, nullptr);
+        if (CheckedPtr parentNode = element.parentNode()) {
+            for (auto& sibling : childrenOfType<Element>(*parentNode)) {
+                auto siblingChildren = childrenOfType<Element>(sibling);
+                for (auto& siblingChild : siblingChildren)
+                    invalidateIfNeeded(siblingChild, nullptr);
+            }
         }
         break;
     case MatchElement::AncestorAnySibling: {
         // :nth-last-child(even of .changed) .subject
-        SelectorMatchingState selectorMatchingState;
-        for (auto& sibling : childrenOfType<Element>(*element.parentNode())) {
-            selectorMatchingState.selectorFilter.popParentsUntil(element.parentElement());
-            invalidateStyleForDescendants(sibling, &selectorMatchingState);
+        if (CheckedPtr parentNode = element.parentNode()) {
+            SelectorMatchingState selectorMatchingState;
+            for (auto& sibling : childrenOfType<Element>(*parentNode)) {
+                selectorMatchingState.selectorFilter.popParentsUntil(element.parentElement());
+                invalidateStyleForDescendants(sibling, &selectorMatchingState);
+            }
         }
         break;
     }
@@ -381,8 +385,10 @@ void Invalidator::invalidateStyleWithMatchElement(Element& element, MatchElement
         SelectorMatchingState selectorMatchingState;
         if (auto* parent = element.parentElement())
             selectorMatchingState.selectorFilter.pushParentInitializingIfNeeded(*parent);
-        for (auto& sibling : childrenOfType<Element>(*element.parentNode()))
-            invalidateIfNeeded(sibling, &selectorMatchingState);
+        if (CheckedPtr parentNode = element.parentNode()) {
+            for (auto& sibling : childrenOfType<Element>(*parentNode))
+                invalidateIfNeeded(sibling, &selectorMatchingState);
+        }
         break;
     }
     case MatchElement::HasSiblingDescendant: {
