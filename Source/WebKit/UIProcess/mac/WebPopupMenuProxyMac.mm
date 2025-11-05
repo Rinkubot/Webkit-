@@ -112,12 +112,11 @@ void WebPopupMenuProxyMac::showPopupMenu(const IntRect& rect, TextDirection text
 
     auto scaledFontSize = data.pointSize * pageScaleFactor;
     
-    RetainPtr descriptor = adoptCF(CTFontDescriptorCreateWithNameAndSize(data.postScriptName.createCFString().get(), scaledFontSize));
-    RetainPtr matched = adoptCF(CTFontDescriptorCreateMatchingFontDescriptorsWithOptions(descriptor.get(), NULL, kCTFontDescriptorMatchingOptionIncludeHiddenFonts));
-
-    if (matched && CFArrayGetCount(matched.get())) {
-        RetainPtr matchedDescriptor = dynamic_cf_cast<CTFontDescriptorRef>(CFArrayGetValueAtIndex(matched.get(), 0));
-        font = adoptCF(CTFontCreateWithFontDescriptor(matchedDescriptor.get(), scaledFontSize, NULL));
+    if (data.systemUIFontType != SystemUIFontType::kCTFontUIFontNone)
+        font = adoptCF(CTFontCreateUIFontForLanguage((CTFontUIFontType)data.systemUIFontType, scaledFontSize, nil));
+    else {
+        RetainPtr descriptor = adoptCF(CTFontDescriptorCreateWithNameAndSize(data.postScriptName.createCFString().get(), scaledFontSize));
+        font = adoptCF(CTFontCreateWithFontDescriptor(descriptor.get(), scaledFontSize, NULL));
     }
 
     // font will be nil when using a custom font. However, we should still

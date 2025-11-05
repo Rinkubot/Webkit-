@@ -213,10 +213,11 @@ struct WEBCORE_EXPORT AttributedString {
         Ref<Font> font;
 
         String postScriptName() const;
+        SystemUIFontType systemUIFontType() const;
         double pointSize() const;
         CTFontDescriptorOptions fontDescriptorOptions() const;
         std::optional<WebCore::FontPlatformSerializedAttributes> fontSerializedAttributes() const;
-        static std::optional<FontWrapper> createFromIPCData(const String& postScriptName, double pointSize, const CTFontDescriptorOptions&, const std::optional<WebCore::FontPlatformSerializedAttributes>&);
+        static std::optional<FontWrapper> createFromIPCData(const String& postScriptName, SystemUIFontType, double pointSize, const CTFontDescriptorOptions&, const std::optional<WebCore::FontPlatformSerializedAttributes>&);
     };
 
     struct AttributeValue {
