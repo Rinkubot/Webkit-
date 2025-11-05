@@ -91,8 +91,8 @@ public:
 
     bool hasSelectedVideo() const;
 
-    void trackDidChangeSelected(VideoTrackPrivate&, bool selected);
-    void trackDidChangeEnabled(AudioTrackPrivate&, bool enabled);
+    void videoTrackDidChangeSelected(TrackID, bool selected);
+    void audioTrackDidChangeEnabled(TrackID, bool enabled);
 
     FloatSize naturalSize();
     void flushAndReenqueueVideo();

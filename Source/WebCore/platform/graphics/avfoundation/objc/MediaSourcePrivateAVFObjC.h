@@ -108,11 +108,13 @@ public:
 
     void setResourceOwner(const ProcessIdentity& resourceOwner) { m_resourceOwner = resourceOwner; }
 
+    static WorkQueue& queueSingleton();
+
 private:
     friend class SourceBufferPrivateAVFObjC;
 
     MediaSourcePrivateAVFObjC(MediaPlayerPrivateMediaSourceAVFObjC&, MediaSourcePrivateClient&);
-    MediaPlayerPrivateMediaSourceAVFObjC* platformPlayer() const { return m_player.get(); }
+    RefPtr<MediaPlayerPrivateMediaSourceAVFObjC> platformPlayer() const { return m_player.get(); }
 
     void notifyActiveSourceBuffersChanged() final;
     void removeSourceBuffer(SourceBufferPrivate&) final;
@@ -120,9 +122,9 @@ private:
     void setSourceBufferWithSelectedVideo(SourceBufferPrivateAVFObjC*);
 
     void bufferedChanged(const PlatformTimeRanges&) final;
-    void trackBufferedChanged(SourceBufferPrivate&, Vector<PlatformTimeRanges>&&) final;
+    bool supportsTracksTypeChanged() const final { return true; }
 
-    WeakPtr<MediaPlayerPrivateMediaSourceAVFObjC> m_player;
+    ThreadSafeWeakPtr<MediaPlayerPrivateMediaSourceAVFObjC> m_player;
     SourceBufferPrivateAVFObjC* m_sourceBufferWithSelectedVideo { nullptr };
 #if !RELEASE_LOG_DISABLED
     const Ref<const Logger> m_logger;
@@ -130,7 +132,6 @@ private:
     uint64_t m_nextSourceBufferID { 0 };
 #endif
 
-    HashMap<SourceBufferPrivate*, Vector<PlatformTimeRanges>> m_bufferedRanges;
     ProcessIdentity m_resourceOwner;
 };
 

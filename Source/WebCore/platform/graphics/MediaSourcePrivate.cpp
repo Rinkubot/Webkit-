@@ -106,22 +106,42 @@ Ref<MediaTimePromise> MediaSourcePrivate::waitForTarget(const SeekTarget& target
 
 void MediaSourcePrivate::seekToTime(const MediaTime& seekTime)
 {
-    for (RefPtr sourceBuffer : m_activeSourceBuffers)
-        sourceBuffer->seekToTime(seekTime);
+    ensureOnDispatcher([weakThis = ThreadSafeWeakPtr { *this }, seekTime] {
+        RefPtr protectedThis = weakThis.get();
+        if (!protectedThis)
+            return;
+        for (RefPtr sourceBuffer : protectedThis->m_activeSourceBuffers)
+            sourceBuffer->seekToTime(seekTime);
+    });
 }
 
 void MediaSourcePrivate::removeSourceBuffer(SourceBufferPrivate& sourceBuffer)
 {
-    assertIsCurrent(m_dispatcher);
+    assertIsCurrent(m_dispatcher.get());
 
     ASSERT(m_sourceBuffers.contains(&sourceBuffer));
+
+    bool bufferedChanged = false;
+    if (m_bufferedRanges.contains(&sourceBuffer)) {
+        m_bufferedRanges.remove(&sourceBuffer);
+        bufferedChanged = true;
+    }
 
     size_t pos = m_activeSourceBuffers.find(&sourceBuffer);
     if (pos != notFound) {
         m_activeSourceBuffers.removeAt(pos);
         notifyActiveSourceBuffersChanged();
     }
+    // sourceBuffer will be deleted here, reference will be stale.
     m_sourceBuffers.removeFirst(&sourceBuffer);
+
+    if (bufferedChanged)
+        updateBufferedRanges();
+
+    if (m_tracksTypes.contains(&sourceBuffer)) {
+        m_tracksTypes.remove(&sourceBuffer);
+        updateTracksType();
+    }
 }
 
 void MediaSourcePrivate::sourceBufferPrivateDidChangeActiveState(SourceBufferPrivate& sourceBuffer, bool active)
@@ -144,6 +164,9 @@ void MediaSourcePrivate::sourceBufferPrivateDidChangeActiveState(SourceBufferPri
 
 bool MediaSourcePrivate::hasAudio() const
 {
+    if (supportsTracksTypeChanged())
+        return m_tracksType.load().contains(TrackInfoTrackType::Audio);
+
     ASSERT(m_dispatcher->isCurrent() || Thread::mayBeGCThread());
 
     return std::ranges::any_of(m_activeSourceBuffers, [](auto* sourceBuffer) {
@@ -153,11 +176,32 @@ bool MediaSourcePrivate::hasAudio() const
 
 bool MediaSourcePrivate::hasVideo() const
 {
+    if (supportsTracksTypeChanged())
+        return m_tracksType.load().contains(TrackInfoTrackType::Video);
+
     assertIsCurrent(m_dispatcher);
 
     return std::ranges::any_of(m_activeSourceBuffers, [](auto* sourceBuffer) {
         return sourceBuffer->hasVideo();
     });
+}
+
+void MediaSourcePrivate::tracksTypeChanged(SourceBufferPrivate& sourceBuffer, TracksType type)
+{
+    assertIsCurrent(m_dispatcher.get());
+
+    m_tracksTypes.set(&sourceBuffer, type);
+    updateTracksType();
+}
+
+void MediaSourcePrivate::updateTracksType()
+{
+    assertIsCurrent(m_dispatcher.get());
+
+    TracksType tracksType;
+    for (auto& type : m_tracksTypes)
+        tracksType |= type.value;
+    m_tracksType = tracksType;
 }
 
 void MediaSourcePrivate::durationChanged(const MediaTime& duration)
@@ -166,10 +210,8 @@ void MediaSourcePrivate::durationChanged(const MediaTime& duration)
         Locker locker { m_lock };
         m_duration = duration;
     }
-    ensureOnDispatcher([protectedThis = Ref { *this }, this, duration] {
-        for (auto& sourceBuffer : m_sourceBuffers)
-            sourceBuffer->setMediaSourceDuration(duration);
-    });
+    for (auto& sourceBuffer : m_sourceBuffers)
+        sourceBuffer->setMediaSourceDuration(duration);
 }
 
 void MediaSourcePrivate::bufferedChanged(const PlatformTimeRanges& buffered)
@@ -179,8 +221,28 @@ void MediaSourcePrivate::bufferedChanged(const PlatformTimeRanges& buffered)
     m_buffered = buffered;
 }
 
-void MediaSourcePrivate::trackBufferedChanged(SourceBufferPrivate&, Vector<PlatformTimeRanges>&&)
+void MediaSourcePrivate::trackBufferedChanged(SourceBufferPrivate& sourceBuffer, Vector<PlatformTimeRanges>&& ranges)
 {
+    assertIsCurrent(m_dispatcher);
+
+    auto it = m_bufferedRanges.find(&sourceBuffer);
+    if (it == m_bufferedRanges.end())
+        m_bufferedRanges.add(&sourceBuffer, WTFMove(ranges));
+    else
+        it->value = WTFMove(ranges);
+    updateBufferedRanges();
+}
+
+void MediaSourcePrivate::updateBufferedRanges()
+{
+    assertIsCurrent(m_dispatcher);
+
+    PlatformTimeRanges intersectionRange { MediaTime::zeroTime(), MediaTime::positiveInfiniteTime() };
+    for (auto& ranges : m_bufferedRanges.values()) {
+        for (auto& range : ranges)
+            intersectionRange.intersectWith(range);
+    }
+    bufferedChanged(intersectionRange);
 }
 
 PlatformTimeRanges MediaSourcePrivate::buffered() const

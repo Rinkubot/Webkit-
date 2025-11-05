@@ -44,6 +44,7 @@ namespace WebCore {
 class CDMInstance;
 class FloatRect;
 class GraphicsContext;
+class LegacyCDM;
 class LegacyCDMSession;
 class LayoutRect;
 class MediaSample;
