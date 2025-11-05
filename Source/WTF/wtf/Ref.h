@@ -268,15 +268,35 @@ inline Ref<X, _PtrTraits, RefDerefTraits> Ref<X, _PtrTraits, RefDerefTraits>::re
 }
 
 template<typename X, typename _PtrTraits = RawPtrTraits<X>, typename RefDerefTraits = DefaultRefDerefTraits<X>, typename Y, typename _OtherPtrTraits, typename OtherRefDerefTraits>
-inline Ref<X, _PtrTraits, RefDerefTraits> static_reference_cast(Ref<Y, _OtherPtrTraits, OtherRefDerefTraits>&& reference)
+inline Ref<X, _PtrTraits, RefDerefTraits> static_reference_upcast(Ref<Y, _OtherPtrTraits, OtherRefDerefTraits>&& reference)
 {
+    static_assert(!std::is_same_v<Y, X>, "Unnecessary cast to same type");
+    static_assert(std::is_base_of_v<X, Y>, "Should be an upcast");
     return adoptRef(static_cast<X&>(reference.leakRef()));
 }
 
 template<typename X, typename _PtrTraits = RawPtrTraits<X>, typename RefDerefTraits = DefaultRefDerefTraits<X>, typename Y, typename _OtherPtrTraits, typename OtherRefDerefTraits>
-ALWAYS_INLINE Ref<X, _PtrTraits, RefDerefTraits> static_reference_cast(const Ref<Y, _OtherPtrTraits, OtherRefDerefTraits>& reference)
+ALWAYS_INLINE Ref<X, _PtrTraits, RefDerefTraits> static_reference_upcast(const Ref<Y, _OtherPtrTraits, OtherRefDerefTraits>& reference)
 {
-    return static_reference_cast<X, _PtrTraits, RefDerefTraits>(reference.copyRef());
+    static_assert(!std::is_same_v<Y, X>, "Unnecessary cast to same type");
+    static_assert(std::is_base_of_v<X, Y>, "Should be an upcast");
+    return static_reference_upcast<X, _PtrTraits, RefDerefTraits>(reference.copyRef());
+}
+
+template<typename X, typename _PtrTraits = RawPtrTraits<X>, typename RefDerefTraits = DefaultRefDerefTraits<X>, typename Y, typename _OtherPtrTraits, typename OtherRefDerefTraits>
+inline Ref<X, _PtrTraits, RefDerefTraits> unsafe_static_reference_cast(Ref<Y, _OtherPtrTraits, OtherRefDerefTraits>&& reference)
+{
+    static_assert(!std::is_same_v<Y, X>, "Unnecessary cast to same type");
+    static_assert(std::is_base_of_v<Y, X>, "Use static_reference_upcast instead");
+    SUPPRESS_MEMORY_UNSAFE_CAST return adoptRef(static_cast<X&>(reference.leakRef()));
+}
+
+template<typename X, typename _PtrTraits = RawPtrTraits<X>, typename RefDerefTraits = DefaultRefDerefTraits<X>, typename Y, typename _OtherPtrTraits, typename OtherRefDerefTraits>
+ALWAYS_INLINE Ref<X, _PtrTraits, RefDerefTraits> unsafe_static_reference_cast(const Ref<Y, _OtherPtrTraits, OtherRefDerefTraits>& reference)
+{
+    static_assert(!std::is_same_v<Y, X>, "Unnecessary cast to same type");
+    static_assert(std::is_base_of_v<Y, X>, "Use static_reference_upcast instead");
+    return unsafe_static_reference_cast<X, _PtrTraits, RefDerefTraits>(reference.copyRef());
 }
 
 template <typename T, typename _PtrTraits, typename RefDerefTraits>
@@ -311,7 +331,7 @@ inline Ref<match_constness_t<Source, Target>> uncheckedDowncast(Ref<Source, PtrT
     static_assert(!std::is_same_v<Source, Target>, "Unnecessary cast to same type");
     static_assert(std::is_base_of_v<Source, Target>, "Should be a downcast");
     ASSERT_WITH_SECURITY_IMPLICATION(is<Target>(source));
-    return static_reference_cast<match_constness_t<Source, Target>>(WTFMove(source));
+    return unsafe_static_reference_cast<match_constness_t<Source, Target>>(WTFMove(source));
 }
 
 template<typename Target, typename Source, typename PtrTraits, typename RefDerefTraits>
@@ -320,7 +340,7 @@ inline Ref<match_constness_t<Source, Target>> downcast(Ref<Source, PtrTraits, Re
     static_assert(!std::is_same_v<Source, Target>, "Unnecessary cast to same type");
     static_assert(std::is_base_of_v<Source, Target>, "Should be a downcast");
     RELEASE_ASSERT(is<Target>(source));
-    return static_reference_cast<match_constness_t<Source, Target>>(WTFMove(source));
+    return unsafe_static_reference_cast<match_constness_t<Source, Target>>(WTFMove(source));
 }
 
 template<typename Target, typename Source, typename PtrTraits, typename RefDerefTraits>
@@ -330,7 +350,7 @@ inline RefPtr<match_constness_t<Source, Target>> dynamicDowncast(Ref<Source, Ptr
     static_assert(std::is_base_of_v<Source, Target>, "Should be a downcast");
     if (!is<Target>(source))
         return nullptr;
-    return static_reference_cast<match_constness_t<Source, Target>>(WTFMove(source));
+    return unsafe_static_reference_cast<match_constness_t<Source, Target>>(WTFMove(source));
 }
 
 template<typename T, typename PtrTraits, typename RefDerefTraits>
@@ -344,4 +364,5 @@ inline bool arePointingToEqualData(const Ref<T, PtrTraits, RefDerefTraits>& a, c
 using WTF::Ref;
 using WTF::adoptRef;
 using WTF::arePointingToEqualData;
-using WTF::static_reference_cast;
+using WTF::static_reference_upcast;
+using WTF::unsafe_static_reference_cast;

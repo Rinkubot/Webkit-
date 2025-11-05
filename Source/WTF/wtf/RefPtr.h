@@ -216,15 +216,35 @@ inline RefPtr<T, U, V> adoptRef(T* p)
 }
 
 template<typename T, typename U = RawPtrTraits<T>, typename V = DefaultRefDerefTraits<T>, typename X, typename Y, typename Z>
-inline RefPtr<T, U, V> static_pointer_cast(const RefPtr<X, Y, Z>& p)
-{ 
+inline RefPtr<T, U, V> static_pointer_upcast(const RefPtr<X, Y, Z>& p)
+{
+    static_assert(!std::is_same_v<X, T>, "Unnecessary cast to same type");
+    static_assert(std::is_base_of_v<T, X>, "Should be an upcast");
     return RefPtr<T, U, V>(static_cast<T*>(p.get()));
 }
 
 template<typename T, typename U = RawPtrTraits<T>, typename V = DefaultRefDerefTraits<T>, typename X, typename Y, typename Z>
-inline RefPtr<T, U, V> static_pointer_cast(RefPtr<X, Y, Z>&& p)
+inline RefPtr<T, U, V> static_pointer_upcast(RefPtr<X, Y, Z>&& p)
 {
+    static_assert(!std::is_same_v<X, T>, "Unnecessary cast to same type");
+    static_assert(std::is_base_of_v<T, X>, "Should be an upcast");
     return adoptRef(static_cast<T*>(p.leakRef()));
+}
+
+template<typename T, typename U = RawPtrTraits<T>, typename V = DefaultRefDerefTraits<T>, typename X, typename Y, typename Z>
+inline RefPtr<T, U, V> unsafe_static_pointer_cast(const RefPtr<X, Y, Z>& p)
+{
+    static_assert(!std::is_same_v<X, T>, "Unnecessary cast to same type");
+    static_assert(std::is_base_of_v<X, T>, "Use static_pointer_upcast instead");
+    SUPPRESS_MEMORY_UNSAFE_CAST return RefPtr<T, U, V>(static_cast<T*>(p.get()));
+}
+
+template<typename T, typename U = RawPtrTraits<T>, typename V = DefaultRefDerefTraits<T>, typename X, typename Y, typename Z>
+inline RefPtr<T, U, V> unsafe_static_pointer_cast(RefPtr<X, Y, Z>&& p)
+{
+    static_assert(!std::is_same_v<X, T>, "Unnecessary cast to same type");
+    static_assert(std::is_base_of_v<X, T>, "Use static_pointer_upcast instead");
+    SUPPRESS_MEMORY_UNSAFE_CAST return adoptRef(static_cast<T*>(p.leakRef()));
 }
 
 template <typename T, typename U, typename V>
@@ -245,7 +265,7 @@ inline RefPtr<match_constness_t<Source, Target>> uncheckedDowncast(RefPtr<Source
     static_assert(!std::is_same_v<Source, Target>, "Unnecessary cast to same type");
     static_assert(std::is_base_of_v<Source, Target>, "Should be a downcast");
     ASSERT_WITH_SECURITY_IMPLICATION(!source || is<Target>(*source));
-    return static_pointer_cast<match_constness_t<Source, Target>>(WTFMove(source));
+    return unsafe_static_pointer_cast<match_constness_t<Source, Target>>(WTFMove(source));
 }
 
 template<typename Target, typename Source, typename PtrTraits, typename RefDerefTraits>
@@ -254,7 +274,7 @@ inline RefPtr<match_constness_t<Source, Target>> downcast(RefPtr<Source, PtrTrai
     static_assert(!std::is_same_v<Source, Target>, "Unnecessary cast to same type");
     static_assert(std::is_base_of_v<Source, Target>, "Should be a downcast");
     RELEASE_ASSERT(!source || is<Target>(*source));
-    return static_pointer_cast<match_constness_t<Source, Target>>(WTFMove(source));
+    return unsafe_static_pointer_cast<match_constness_t<Source, Target>>(WTFMove(source));
 }
 
 template<typename Target, typename Source, typename TargetPtrTraits = RawPtrTraits<Target>, typename TargetRefDerefTraits = DefaultRefDerefTraits<Target>,
@@ -265,7 +285,7 @@ inline RefPtr<match_constness_t<Source, Target>, TargetPtrTraits, TargetRefDeref
     static_assert(std::is_base_of_v<Source, Target>, "Should be a downcast");
     if (!is<Target>(source))
         return nullptr;
-    return static_pointer_cast<match_constness_t<Source, Target>, TargetPtrTraits, TargetRefDerefTraits>(WTFMove(source));
+    return unsafe_static_pointer_cast<match_constness_t<Source, Target>, TargetPtrTraits, TargetRefDerefTraits>(WTFMove(source));
 }
 
 template<typename T, typename U>
@@ -279,5 +299,6 @@ ALWAYS_INLINE void lazyInitialize(const RefPtr<T>& ptr, Ref<U>&& obj)
 
 using WTF::RefPtr;
 using WTF::adoptRef;
-using WTF::static_pointer_cast;
+using WTF::static_pointer_upcast;
+using WTF::unsafe_static_pointer_cast;
 using WTF::lazyInitialize;
