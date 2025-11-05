@@ -57,7 +57,7 @@ WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_END
 
 namespace WebCore {
 
-RefPtr<VideoFrame> VideoFrame::fromNativeImage(NativeImage& image)
+RefPtr<VideoFrame> VideoFrame::createFromNativeImage(NativeImage& image)
 {
     // FIXME: Set VideoFrame colorSpace.
     auto transferSession = ImageTransferSessionVT::create(kCVPixelFormatType_32ARGB, false);
