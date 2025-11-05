@@ -400,6 +400,10 @@ Navigation::Result Navigation::reload(ReloadOptions&& options, Ref<DeferredPromi
 // https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-navigation-navigate
 Navigation::Result Navigation::navigate(const String& url, NavigateOptions&& options, Ref<DeferredPromise>&& committed, Ref<DeferredPromise>&& finished)
 {
+    // Enforce rate limiting to prevent excessive navigation requests.
+    if (!m_rateLimiter.navigationAllowed())
+        return createErrorResult(WTFMove(committed), WTFMove(finished), ExceptionCode::QuotaExceededError, "Navigation rate limit exceeded"_s);
+
     RefPtr window = this->window();
     auto newURL = window->protectedDocument()->completeURL(url, ScriptExecutionContext::ForceUTF8::Yes);
     const URL& currentURL = protectedScriptExecutionContext()->url();
@@ -1261,6 +1265,34 @@ Vector<Ref<HistoryItem>> Navigation::filterHistoryItemsForNavigationAPI(Vector<R
     }
 
     return filteredItems;
+}
+
+bool Navigation::NavigationRateLimiter::navigationAllowed()
+{
+    auto currentTime = MonotonicTime::now();
+
+    // Check if we've exceeded the time window and need to reset.
+    if (currentTime - m_windowStartTime > windowDuration) {
+        m_windowStartTime = currentTime;
+        m_navigationCount = 0;
+        m_limitMessageSent = false;
+    }
+
+    // Allow navigation if we're still under the limit.
+    if (m_navigationCount < maxNavigationsPerWindow) {
+        ++m_navigationCount;
+        return true;
+    }
+
+    // Log a warning once per window when the limit is reached.
+    if (!m_limitMessageSent) {
+        m_limitMessageSent = true;
+        RefPtr window = m_navigation.window();
+        if (RefPtr document = window ? window->document() : nullptr)
+            document->addConsoleMessage(MessageSource::JS, MessageLevel::Warning, "Excessive navigation attempts blocked."_s);
+    }
+
+    return false;
 }
 
 } // namespace WebCore
