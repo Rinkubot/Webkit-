@@ -46,8 +46,16 @@ public:
         WheelEventHandlers,
         NonFastScrollableRegion,
         InteractionRegion,
+#if PLATFORM(COCOA)
+        EnhancedSecurity,
+#endif
     };
+
+#if PLATFORM(COCOA)
+    static constexpr unsigned NumberOfRegionTypes = static_cast<unsigned>(RegionType::EnhancedSecurity) + 1;
+#else
     static constexpr unsigned NumberOfRegionTypes = static_cast<unsigned>(RegionType::InteractionRegion) + 1;
+#endif
 
     static void didLayout(LocalFrame&);
     static void didChangeEventHandlers(LocalFrame&);
@@ -117,6 +125,10 @@ inline void DebugPageOverlays::doAfterUpdateRendering(Page& page)
     sharedDebugOverlays->updateRegionIfNecessary(page, RegionType::WheelEventHandlers);
     sharedDebugOverlays->updateRegionIfNecessary(page, RegionType::NonFastScrollableRegion);
     sharedDebugOverlays->updateRegionIfNecessary(page, RegionType::InteractionRegion);
+
+#if PLATFORM(COCOA)
+    sharedDebugOverlays->updateRegionIfNecessary(page, RegionType::EnhancedSecurity);
+#endif
 }
 
 inline bool DebugPageOverlays::shouldPaintOverlayIntoLayerForRegionType(Page& page, RegionType regionType)
