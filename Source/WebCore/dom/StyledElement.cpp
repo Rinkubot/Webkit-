@@ -216,6 +216,7 @@ RefPtr<StyleProperties> StyledElement::protectedInlineStyle() const
 
 void StyledElement::inlineStyleChanged()
 {
+    // FIXME: do we need a call to setDidMutateSubtreeAfterSetInnerHTMLOnAncestors() here?
     invalidateStyleAttribute();
     InspectorInstrumentation::didInvalidateStyleAttr(*this);
 }

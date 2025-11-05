@@ -541,10 +541,10 @@ ExceptionOr<void> Node::replaceChild(Node& newChild, Node& oldChild)
     return Exception { ExceptionCode::HierarchyRequestError };
 }
 
-ExceptionOr<void> Node::removeChild(Node& oldChild)
+ExceptionOr<void> Node::removeChild(Node& oldChild, const MutationSource mutationSource)
 {
     if (auto* containerNode = dynamicDowncast<ContainerNode>(*this))
-        return containerNode->removeChild(oldChild);
+        return containerNode->removeChild(oldChild, mutationSource);
     return Exception { ExceptionCode::NotFoundError };
 }
 
@@ -713,12 +713,12 @@ ExceptionOr<void> Node::replaceWith(FixedVector<NodeOrString>&& nodeOrStringVect
     return { };
 }
 
-ExceptionOr<void> Node::remove()
+ExceptionOr<void> Node::remove(const MutationSource mutationSource)
 {
     RefPtr parent = parentNode();
     if (!parent)
         return { };
-    return parent->removeChild(*this);
+    return parent->removeChild(*this, mutationSource);
 }
 
 ExceptionOr<void> Node::normalize()
@@ -1082,23 +1082,50 @@ void Node::invalidateNodeListAndCollectionCachesInAncestors()
     }
 }
 
-void Node::invalidateNodeListAndCollectionCachesInAncestorsForAttribute(const QualifiedName& attrName)
+void Node::invalidateNodeListAndCollectionCachesInAncestorsForAttribute(const QualifiedName& attrName, const MutationSource mutationSource)
 {
     ASSERT(is<Element>(*this));
 
-    if (!document().shouldInvalidateNodeListAndCollectionCachesForAttribute(attrName))
-        return;
+    bool shouldInvalidate = document().shouldInvalidateNodeListAndCollectionCachesForAttribute(attrName);
 
     document().invalidateNodeListAndCollectionCaches([&attrName](auto& list) {
         list.invalidateCacheForAttribute(attrName);
     });
 
+    WeakPtr cachedContainer = document().innerHTMLPrefixCache().cachedContainer;
+    bool shouldSetMutationBit = mutationSource == MutationSource::Regular && cachedContainer;
+
     for (auto* node = this; node; node = node->parentNode()) {
+        if (shouldSetMutationBit && !node->didMutateSubtreeAfterSetInnerHTML()) {
+            node->setDidMutateSubtreeAfterSetInnerHTML();
+            if (node == cachedContainer.get())
+                shouldSetMutationBit = false;
+        }
+        if (!shouldInvalidate)
+            continue;
         if (!node->hasRareData())
             continue;
 
         if (auto* lists = node->rareData()->nodeLists())
             lists->invalidateCachesForAttribute(attrName);
+    }
+}
+
+void Node::setDidMutateSubtreeAfterSetInnerHTML()
+{
+    setStateFlag(StateFlag::DidMutateSubtreeAfterSetInnerHTML);
+}
+
+void Node::setDidMutateSubtreeAfterSetInnerHTMLOnAncestors()
+{
+    WeakPtr cachedContainer = document().innerHTMLPrefixCache().cachedContainer;
+    if (!cachedContainer)
+        return;
+
+    for (auto* node = this; node; node = node->parentNode()) {
+        node->setDidMutateSubtreeAfterSetInnerHTML();
+        if (node == cachedContainer.get())
+            break;
     }
 }
 
@@ -1764,7 +1791,7 @@ String Node::textContent(bool convertBRsToNewlines) const
 }
 
 ExceptionOr<void> Node::setTextContent(String&& text)
-{           
+{
     switch (nodeType()) {
     case ATTRIBUTE_NODE:
     case TEXT_NODE:

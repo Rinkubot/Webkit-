@@ -32,6 +32,7 @@
 #include "config.h"
 #include "HTMLDocumentParserFastPath.h"
 
+#include "ContainerNode.h"
 #include "Document.h"
 #include "ElementAncestorIteratorInlines.h"
 #include "ElementTraversal.h"
@@ -94,6 +95,140 @@ private:
 };
 
 namespace WebCore {
+
+static constexpr unsigned s_maxCachedStringSize = 40000;
+static constexpr unsigned s_minCachedInputSize = 100;
+
+template<typename CharacterType>
+class HTMLFastPathParser;
+
+
+enum class FragmentReuseResult : uint8_t {
+    Success,
+    CannotReuse,
+    ParseFailure
+};
+
+ALWAYS_INLINE static bool isCachedSubtreeValid(Node& cachedContainer)
+{
+    return !cachedContainer.didMutateSubtreeAfterSetInnerHTML();
+}
+
+ALWAYS_INLINE static void invalidateCache(InnerHTMLPrefixCache& cache)
+{
+    cache.cachedContainer.clear();
+    cache.source = String();
+}
+
+template<typename CharacterType>
+static bool isCachedPrefixMatch(const InnerHTMLPrefixCache& cache, std::span<const CharacterType> source, const Element& contextElement)
+{
+    // Source must be at least as long as the cached prefix.
+    if (cache.source.length() > source.size())
+        return false;
+
+    if (cache.contextElementName != contextElement.elementName())
+        return false;
+
+    // Check if character types and prefix content match.
+    StringView cacheView(cache.source);
+    if (cacheView.is8Bit()) {
+        if constexpr (std::is_same_v<CharacterType, Latin1Character>) {
+            auto span = cacheView.span8();
+            return std::equal(span.begin(), span.end(), source.begin());
+        }
+        return false;
+    }
+    if constexpr (std::is_same_v<CharacterType, char16_t>) {
+        auto span = cacheView.span16();
+        return std::equal(span.begin(), span.end(), source.begin());
+    }
+    return false;
+}
+
+template<typename CharacterType>
+static FragmentReuseResult tryReuseCachedFragment(std::span<const CharacterType> source, ContainerNode& destinationParent, Element& contextElement)
+{
+    // FIXME: implement caching for the parsed results of small markup strings
+    if (source.size() < s_minCachedInputSize)
+        return FragmentReuseResult::CannotReuse;
+
+    auto& cache = destinationParent.document().innerHTMLPrefixCache();
+    RefPtr cachedContainer = cache.cachedContainer.get();
+    if (!cachedContainer)
+        return FragmentReuseResult::CannotReuse;
+    if (!isCachedSubtreeValid(*cachedContainer)) {
+        invalidateCache(cache);
+        return FragmentReuseResult::CannotReuse;
+    }
+
+    if (!isCachedPrefixMatch<CharacterType>(cache, source, contextElement))
+        return FragmentReuseResult::CannotReuse;
+
+    // Extract the unparsed suffix after the cached prefix.
+    auto unparsedSuffix = source.subspan(cache.source.length());
+    return cloneCachedPrefixAndParseSuffix(unparsedSuffix, destinationParent, contextElement, cachedContainer.get());
+}
+
+template<typename CharacterType>
+static FragmentReuseResult cloneCachedPrefixAndParseSuffix(std::span<const CharacterType> unparsedSuffix, ContainerNode& destinationParent, Element& contextElement, Node* cachedContainer)
+{
+
+    ASSERT(cachedContainer->firstChild());
+
+    bool hasClonedElements = false;
+    for (RefPtr nodeToClone = cachedContainer->firstChild(); nodeToClone; nodeToClone = nodeToClone->nextSibling()) {
+        Ref<Node> clonedChild = nodeToClone->cloneNodeInternal(destinationParent.protectedDocument(), Node::CloningOperation::SelfOnly, nullptr);
+        if (RefPtr nodeToCloneAsContainer = dynamicDowncast<ContainerNode>(*nodeToClone))
+            nodeToCloneAsContainer->cloneChildNodesFast(destinationParent.protectedDocument(), nullptr, downcast<ContainerNode>(clonedChild.get()), 0);
+        destinationParent.parserAppendChildIntoIsolatedTree(clonedChild.get());
+        if (is<Element>(clonedChild.get()))
+            hasClonedElements = true;
+    }
+
+    auto childChange = ContainerNode::ChildChange {
+        ContainerNode::ChildChange::Type::AllChildrenReplaced,
+        nullptr, nullptr, nullptr,
+        ContainerNode::ChildChange::Source::Parser,
+        hasClonedElements ? ContainerNode::ChildChange::AffectsElements::Yes : ContainerNode::ChildChange::AffectsElements::No,
+        MutationSource::InnerHTMLOnCachedContainer
+    };
+    destinationParent.childrenChanged(childChange);
+
+    if (unparsedSuffix.empty())
+        return FragmentReuseResult::Success;
+
+    HTMLFastPathParser<CharacterType> parser { unparsedSuffix, destinationParent.document(), destinationParent };
+    if (!parser.parse(contextElement))
+        return FragmentReuseResult::ParseFailure;
+    return FragmentReuseResult::Success;
+}
+void updateInnerHTMLPrefixCache(Document& document, const String& sourceString, ContainerNode& container, Element& contextElement)
+{
+    if (sourceString.length() < s_minCachedInputSize)
+        return;
+    auto& cache = document.innerHTMLPrefixCache();
+
+    if (sourceString.length() < cache.source.length())
+        return;
+
+    if (sourceString.length() > s_maxCachedStringSize) {
+        // If the container we just parsed into was previously cached, invalidate it.
+        // Otherwise there would be a mismatch: cache.source would still hold the old and smaller
+        // string, but cache.cachedContainer would now point to a container with a much larger
+        // DOM tree, causing future cache hits to clone too many nodes.
+        if (cache.cachedContainer.get() == &container)
+            invalidateCache(cache);
+
+        return;
+    }
+
+    // Cache the fragment and source for future reuse.
+    cache.source = sourceString;
+    cache.cachedContainer = &container;
+    cache.contextElementName = contextElement.elementName();
+    container.clearDidMutateSubtreeAfterSetInnerHTML();
+}
 
 // Captures the potential outcomes for fast path html parser.
 enum class HTMLFastPathResult : uint8_t {
@@ -1036,6 +1171,13 @@ static bool canUseFastPath(Element& contextElement, OptionSet<ParserContentPolic
 template<typename CharacterType>
 static bool tryFastParsingHTMLFragmentImpl(std::span<const CharacterType> source, Document& document, ContainerNode& destinationParent, Element& contextElement)
 {
+    auto reuseResult = tryReuseCachedFragment(source, destinationParent, contextElement);
+    if (reuseResult == FragmentReuseResult::Success)
+        return true;
+    if (reuseResult == FragmentReuseResult::ParseFailure)
+        return false;
+    // reuseResult == FragmentReuseResult::CannotReuse, so continue with normal parsing.
+
     HTMLFastPathParser parser { source, document, destinationParent };
     return parser.parse(contextElement);
 }

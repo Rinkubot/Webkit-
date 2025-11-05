@@ -41,6 +41,8 @@ public:
     bool canContainRangeEndPoint() const final { return true; }
     virtual bool isTemplateContent() const { return false; }
 
+    bool wasParsedWithFastPath() const { return m_wasParsedWithFastPath; }
+
     // From the NonElementParentNode interface - https://dom.spec.whatwg.org/#interface-nonelementparentnode
     WEBCORE_EXPORT RefPtr<Element> getElementById(const AtomString&) const;
 
@@ -52,6 +54,8 @@ private:
     Ref<Node> cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const override;
     SerializedNode serializeNode(CloningOperation) const override;
     bool childTypeAllowed(NodeType) const override;
+
+    bool m_wasParsedWithFastPath { false };
 };
 
 } // namespace WebCore

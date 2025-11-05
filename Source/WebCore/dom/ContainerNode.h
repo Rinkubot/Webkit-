@@ -57,8 +57,8 @@ public:
 
     ExceptionOr<void> insertBefore(Node& newChild, RefPtr<Node>&& refChild);
     ExceptionOr<void> replaceChild(Node& newChild, Node& oldChild);
-    WEBCORE_EXPORT ExceptionOr<void> removeChild(Node& child);
-    WEBCORE_EXPORT ExceptionOr<void> appendChild(Node& newChild);
+    WEBCORE_EXPORT ExceptionOr<void> removeChild(Node& child, const MutationSource = MutationSource::Regular);
+    WEBCORE_EXPORT ExceptionOr<void> appendChild(Node& newChild, const MutationSource = MutationSource::Regular);
     void stringReplaceAll(String&&);
     void replaceAll(Node*);
 
@@ -75,11 +75,12 @@ public:
     void parserRemoveChild(Node&);
     void parserInsertBefore(Node& newChild, Node& refChild);
 
-    WEBCORE_EXPORT void removeChildren();
+    WEBCORE_EXPORT void removeChildren(const MutationSource = MutationSource::Regular);
 
     void takeAllChildrenFrom(ContainerNode*);
 
     void cloneChildNodes(Document&, CustomElementRegistry*, ContainerNode& clone, size_t currentDepth = 0) const;
+    void cloneChildNodesFast(Document&, CustomElementRegistry*, ContainerNode& clone, size_t currentDepth = 0) const;
     Vector<SerializedNode> serializeChildNodes(size_t currentDepth = 0) const;
 
     enum class CanDelayNodeDeletion : uint8_t { No, Yes, Unknown };
@@ -95,6 +96,7 @@ public:
         SUPPRESS_UNCOUNTED_MEMBER Element* nextSiblingElement;
         ChildChange::Source source;
         AffectsElements affectsElements;
+        MutationSource mutationSource { MutationSource::Regular };
 
         bool isInsertion() const
         {
@@ -171,13 +173,13 @@ private:
         DidRemoveElements didRemoveElements;
         CanDelayNodeDeletion canBeDelayed;
     };
-    RemoveAllChildrenResult removeAllChildrenWithScriptAssertionMaybeAsync(ChildChange::Source, NodeVector& children, DeferChildrenChanged = DeferChildrenChanged::No);
-    RemoveAllChildrenResult removeAllChildrenWithScriptAssertion(ChildChange::Source, NodeVector& children, DeferChildrenChanged = DeferChildrenChanged::No);
-    bool removeNodeWithScriptAssertion(Node&, ChildChange::Source);
+    RemoveAllChildrenResult removeAllChildrenWithScriptAssertionMaybeAsync(ChildChange::Source, NodeVector& children, DeferChildrenChanged = DeferChildrenChanged::No, const MutationSource = MutationSource::Regular);
+    RemoveAllChildrenResult removeAllChildrenWithScriptAssertion(ChildChange::Source, NodeVector& children, DeferChildrenChanged = DeferChildrenChanged::No, const MutationSource = MutationSource::Regular);
+    bool removeNodeWithScriptAssertion(Node&, ChildChange);
     ExceptionOr<void> removeSelfOrChildNodesForInsertion(Node&, NodeVector&);
 
     void removeBetween(Node* previousChild, Node* nextChild, Node& oldChild);
-    ExceptionOr<void> appendChildWithoutPreInsertionValidityCheck(Node&);
+    ExceptionOr<void> appendChildWithoutPreInsertionValidityCheck(Node&, const MutationSource = MutationSource::Regular);
 
     void insertBeforeCommon(Node& nextChild, Node& oldChild);
     void appendChildCommon(Node&);

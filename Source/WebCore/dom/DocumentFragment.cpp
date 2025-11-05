@@ -93,8 +93,10 @@ Ref<Node> DocumentFragment::cloneNodeInternal(Document& document, CloningOperati
 
 void DocumentFragment::parseHTML(const String& source, Element& contextElement, OptionSet<ParserContentPolicy> parserContentPolicy, CustomElementRegistry* registry)
 {
+    m_wasParsedWithFastPath = false;
     Ref document = this->document();
     if (!registry && tryFastParsingHTMLFragment(source, document, *this, contextElement, parserContentPolicy)) {
+        m_wasParsedWithFastPath = true;
 #if ASSERT_ENABLED
         // As a sanity check for the fast-path, create another fragment using the full parser and compare the results.
         auto referenceFragment = DocumentFragment::create(document);
