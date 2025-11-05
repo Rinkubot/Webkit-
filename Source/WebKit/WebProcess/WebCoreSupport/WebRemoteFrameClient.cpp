@@ -229,6 +229,16 @@ void WebRemoteFrameClient::applyWebsitePolicies(WebsitePoliciesData&& websitePol
     coreFrame->setAutoplayPolicy(core(websitePolicies.autoplayPolicy));
 }
 
+#if PLATFORM(COCOA) && ENABLE(DRAG_SUPPORT)
+void WebRemoteFrameClient::propagateDragAndDrop(FrameIdentifier frameID, WebCore::RemoteUserInputEventData remoteUserInputEventData, CompletionHandler<void(bool)>&& completionHandler)
+{
+    if (RefPtr page = m_frame->page())
+        page->sendWithAsyncReply(Messages::WebPageProxy::PropagateDragAndDrop(frameID, WTFMove(remoteUserInputEventData)), WTFMove(completionHandler));
+    else
+        completionHandler(false);
+}
+#endif
+
 void WebRemoteFrameClient::updateScrollingMode(ScrollbarMode scrollingMode)
 {
     if (RefPtr page = m_frame->page())
