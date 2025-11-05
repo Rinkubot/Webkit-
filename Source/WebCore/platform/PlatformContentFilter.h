@@ -67,7 +67,9 @@ public:
     bool didBlockData() const { return m_state == State::Blocked; }
 
     virtual ~PlatformContentFilter() = default;
+    virtual bool isEnabled() const { return true; }
     virtual void willSendRequest(ResourceRequest&, const ResourceResponse&) = 0;
+    virtual void willSendRequest(ResourceRequest&&, const ResourceResponse&, CompletionHandler<void(ResourceRequest&&, State)>&&) = 0;
     virtual void responseReceived(const ResourceResponse&) = 0;
     virtual void addData(const SharedBuffer&) = 0;
     virtual void finishedAddingData() = 0;
