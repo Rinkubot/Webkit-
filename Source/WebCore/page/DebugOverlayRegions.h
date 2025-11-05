@@ -33,6 +33,9 @@ enum class DebugOverlayRegions : uint8_t {
     TouchActionRegion = 1 << 2,
     EditableElementRegion = 1 << 3,
     InteractionRegion = 1 << 4,
+#if PLATFORM(COCOA)
+    EnhancedSecurity = 1 << 6,
+#endif
 };
 
 }
