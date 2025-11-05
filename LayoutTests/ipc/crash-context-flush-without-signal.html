@@ -1,0 +1,74 @@
+<!-- webkit-test-runner [ IPCTestingAPIEnabled=true ] -->
+<script>
+    if (window.testRunner) {
+        testRunner.dumpAsText();
+        testRunner.waitUntilDone();
+    }
+    window.setTimeout(async () => {
+        if (!window.IPC) return window.testRunner?.notifyDone();
+
+        const { CoreIPC } = await import("./coreipc.js");
+
+        const ipcConnection = CoreIPC.newStreamConnection();
+        const renderingBackendIdentifier = Math.floor(
+            Math.random() * 0x1000000,
+        );
+        CoreIPC.GPU.GPUConnectionToWebProcess.CreateRenderingBackend(0, {
+            renderingBackendIdentifier: renderingBackendIdentifier,
+            connectionHandle: ipcConnection,
+        });
+        const renderingBackend = ipcConnection.newInterface(
+            "RemoteRenderingBackend",
+            renderingBackendIdentifier,
+        );
+
+        renderingBackend.CreateImageBuffer({
+            logicalSize: {
+                width: 100,
+                height: 100,
+            },
+            renderingMode: 0,
+            renderingPurpose: 4,
+            resolutionScale: 0,
+            colorSpace: {
+                serializableColorSpace: {
+                    alias: {
+                        m_cgColorSpace: {
+                            alias: {
+                                variantType: "WebCore::ColorSpace",
+                                variant: 19,
+                            },
+                        },
+                    },
+                },
+            },
+            bufferFormat: { pixelFormat: 2, useLosslessCompression: 0 },
+            identifier: 393246,
+            contextIdentifier: 393247,
+        });
+
+        try {
+            imgBuffer = ipcConnection.newInterface("RemoteImageBuffer", 393246);
+            imgBuffer.FlushContext({});
+        } catch (err) {
+            // We expect validation to fail and return a TypeError to us. If we get any other kind of error,
+            // log this so we can address the issue as this may indicate the test is non-functional. If the
+            // validation we are testing is not functioning correctly, the GPU process will crash and the
+            // test will fail.
+            //
+            // Replace this with a specific check for an IPC message validation failure when the
+            // enhancement in rdar://147337600 is implemented.
+            if (!(err instanceof TypeError)) {
+                console.log("Test failed: expected TypeError, got " + err);
+            }
+        }
+
+        streamConnection.connection.invalidate();
+
+        setTimeout(() => {
+            window.testRunner?.notifyDone();
+        }, 500);
+    }, 20);
+</script>
+
+This test passes if WebKit does not crash.
