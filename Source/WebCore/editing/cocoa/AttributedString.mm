@@ -791,21 +791,21 @@ AttributedString AttributedString::fromNSAttributedStringAndDocumentAttributes(R
     return { WTFMove(result) };
 }
 
-std::optional<AttributedString::FontWrapper> AttributedString::FontWrapper::createFromIPCData(const String& postScriptName, double pointSize, const CTFontDescriptorOptions& fontDescriptorOptions, const std::optional<WebCore::FontPlatformSerializedAttributes>& fontSerializedAttributes)
+std::optional<AttributedString::FontWrapper> AttributedString::FontWrapper::createFromIPCData(const String& postScriptName, SystemUIFontType systemUIFontType, double pointSize, const CTFontDescriptorOptions& fontDescriptorOptions, const std::optional<WebCore::FontPlatformSerializedAttributes>& fontSerializedAttributes)
 {
     RetainPtr font = [&] -> RetainPtr<CTFontRef> {
+        if (systemUIFontType != SystemUIFontType::kCTFontUIFontNone) {
+            RetainPtr font = adoptCF(CTFontCreateUIFontForLanguage((CTFontUIFontType)systemUIFontType, pointSize, nil));
+            return font;
+        }
+
         RetainPtr<CTFontDescriptorRef> fontDescriptor;
         if (fontSerializedAttributes)
             fontDescriptor = adoptCF(CTFontDescriptorCreateWithAttributesAndOptions(fontSerializedAttributes->toCFDictionary().get(), fontDescriptorOptions));
         else
             fontDescriptor = adoptCF(CTFontDescriptorCreateWithNameAndSize(postScriptName.createCFString().get(), pointSize));
 
-        RetainPtr matched = adoptCF(CTFontDescriptorCreateMatchingFontDescriptorsWithOptions(fontDescriptor.get(), NULL, kCTFontDescriptorMatchingOptionIncludeHiddenFonts));
-        if (!matched || !CFArrayGetCount(matched.get()))
-            return { };
-
-        RetainPtr matchedDescriptor = dynamic_cf_cast<CTFontDescriptorRef>(CFArrayGetValueAtIndex(matched.get(), 0));
-        RetainPtr matchedFont = adoptCF(CTFontCreateWithFontDescriptor(matchedDescriptor.get(), pointSize, NULL));
+        RetainPtr matchedFont = adoptCF(CTFontCreateWithFontDescriptor(fontDescriptor.get(), pointSize, NULL));
 
         if (String(adoptCF(CTFontCopyPostScriptName(matchedFont.get())).get()) != postScriptName)
             return { };
@@ -823,6 +823,12 @@ String AttributedString::FontWrapper::postScriptName() const
 {
     RetainPtr ctFont = font->ctFont();
     return String(adoptCF(CTFontCopyPostScriptName(ctFont.get())).get());
+}
+
+SystemUIFontType AttributedString::FontWrapper::systemUIFontType() const
+{
+    RetainPtr ctFont = font->ctFont();
+    return (SystemUIFontType)CTFontGetUIFontType(ctFont.get());
 }
 
 double AttributedString::FontWrapper::pointSize() const

@@ -98,6 +98,37 @@ header: <WebCore/FontCustomPlatformData.h>
 
 header: <WebCore/FontPlatformData.h>
 
+[CustomHeader] enum class WebCore::SystemUIFontType : uint32_t {
+    kCTFontUIFontNone,
+    kCTFontUIFontUser,
+    kCTFontUIFontUserFixedPitch,
+    kCTFontUIFontSystem,
+    kCTFontUIFontEmphasizedSystem,
+    kCTFontUIFontSmallSystem,
+    kCTFontUIFontSmallEmphasizedSystem,
+    kCTFontUIFontMiniSystem,
+    kCTFontUIFontMiniEmphasizedSystem,
+    kCTFontUIFontViews,
+    kCTFontUIFontApplication,
+    kCTFontUIFontLabel,
+    kCTFontUIFontMenuTitle,
+    kCTFontUIFontMenuItem,
+    kCTFontUIFontMenuItemMark,
+    kCTFontUIFontMenuItemCmdKey,
+    kCTFontUIFontWindowTitle,
+    kCTFontUIFontPushButton,
+    kCTFontUIFontUtilityWindowTitle,
+    kCTFontUIFontAlertHeader,
+    kCTFontUIFontSystemDetail,
+    kCTFontUIFontEmphasizedSystemDetail,
+    kCTFontUIFontToolbar,
+    kCTFontUIFontSmallToolbar,
+    kCTFontUIFontMessage,
+    kCTFontUIFontPalette,
+    kCTFontUIFontToolTip,
+    kCTFontUIFontControlContent
+};
+
 [CustomHeader] struct WebCore::FontPlatformSerializedTraits {
     String uiFontDesign;
     std::optional<RetainPtr<CFNumberRef>> weight;

@@ -182,6 +182,7 @@ header: <WebCore/AttributedString.h>
 
 [Nested, CreateUsing=createFromIPCData] struct WebCore::AttributedString::FontWrapper {
     String postScriptName();
+    WebCore::SystemUIFontType systemUIFontType();
     double pointSize();
     CTFontDescriptorOptions fontDescriptorOptions();
     std::optional<WebCore::FontPlatformSerializedAttributes> fontSerializedAttributes();

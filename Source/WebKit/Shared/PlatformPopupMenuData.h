@@ -35,6 +35,7 @@ namespace WebKit {
 struct PlatformPopupMenuData {
 #if PLATFORM(COCOA)
     String postScriptName;
+    WebCore::SystemUIFontType systemUIFontType { WebCore::SystemUIFontType::kCTFontUIFontNone };
     double pointSize { 0.0 };
     bool shouldPopOver { false };
     bool hideArrows { false };
