@@ -112,6 +112,7 @@ static RefPtr<BufferMemoryHandle> tryAllocateResizableMemory(VM* vm, size_t size
     constexpr bool readable = false;
     constexpr bool writable = false;
     OSAllocator::protect(slowMemory + initialBytes, maximumBytes - initialBytes, readable, writable);
+    Gigacage::vmZeroAndPurge(slowMemory, initialBytes);
     return adoptRef(*new BufferMemoryHandle(slowMemory, initialBytes, maximumBytes, PageCount::fromBytes(initialBytes), PageCount::fromBytes(maximumBytes), MemorySharingMode::Shared, MemoryMode::BoundsChecking));
 }
 
@@ -540,6 +541,7 @@ Expected<int64_t, GrowFailReason> ArrayBuffer::resize(VM& vm, size_t newByteLeng
                 constexpr bool readable = true;
                 constexpr bool writable = true;
                 OSAllocator::protect(startAddress, bytesToAdd, readable, writable);
+                Gigacage::vmZeroAndPurge(startAddress, bytesToAdd);
             } else {
                 size_t bytesToSubtract = memoryHandle->size() - desiredSize;
                 ASSERT(bytesToSubtract);
@@ -560,8 +562,9 @@ Expected<int64_t, GrowFailReason> ArrayBuffer::resize(VM& vm, size_t newByteLeng
             memoryHandle->updateSize(desiredSize);
         }
 
-        if (m_contents.m_sizeInBytes < newByteLength)
-            memset(std::bit_cast<uint8_t*>(data()) + m_contents.m_sizeInBytes, 0, newByteLength - m_contents.m_sizeInBytes);
+        // oldPageCount -> newPageCount ranges are already zero-cleared via Gigacage::vmZeroAndPurge.
+        if (m_contents.m_sizeInBytes < oldPageCount.bytes())
+            memset(std::bit_cast<uint8_t*>(data()) + m_contents.m_sizeInBytes, 0, oldPageCount.bytes() - m_contents.m_sizeInBytes);
 
         m_contents.m_sizeInBytes = newByteLength;
     }
@@ -646,13 +649,15 @@ Expected<int64_t, GrowFailReason> SharedArrayBufferContents::grow(const Abstract
         uint8_t* startAddress = static_cast<uint8_t*>(memory) + memoryHandle->size();
 
         dataLogLnIf(ArrayBufferInternal::verbose, "Marking memory's ", RawPointer(memory), " as read+write in range [", RawPointer(startAddress), ", ", RawPointer(startAddress + extraBytes), ")");
+
+        // Zero clear backing content before calling OSAllocator::protect. We may access to these page region from the concurrent thread (including wasm).
+        // Need to ensure that newly accessible pages are zeroed even from concurrent threads.
+        Gigacage::vmZeroAndPurge(startAddress, extraBytes);
         constexpr bool readable = true;
         constexpr bool writable = true;
         OSAllocator::protect(startAddress, extraBytes, readable, writable);
         memoryHandle->updateSize(desiredSize);
     }
-
-    memset(std::bit_cast<uint8_t*>(data()) + sizeInBytes, 0, newByteLength - sizeInBytes);
 
     updateSize(newByteLength);
     return deltaByteLength;
